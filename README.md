@@ -1,108 +1,133 @@
-# NightStack 0.3.0
+# NightStack
 
-Fotocamera computazionale sperimentale per Android, sviluppata per Galaxy A33 5G / Project Infinity X e dispositivi con Camera1 funzionante. Java nativo, Android 10+ (min SDK 29, target SDK 36), **nessuna libreria esterna incorporata, nessuna Camera2/CameraX, root o rete**. Gradle e AGP servono solo alla compilazione. Non è una implementazione di Google HDR+ o Samsung Camera.
+**Fotografia computazionale per Android. Più scatti, una sola fotografia.**
 
-## Novità rispetto a 0.2.1
+Versione 0.3.0 · Android 10+ · Elaborazione offline
 
-- Selezione del riferimento con metrica di nitidezza su anteprima ridotta; in HDR si preferiscono i frame a EV base. I JPEG della sequenza sono temporaneamente conservati in cache privata, non tutti in RAM. Eliminazione della cache al termine, annullamento o avvio successivo.
-- Esclusione euristica dei fotogrammi molto poco nitidi (in HDR confronto nello stesso gruppo EV). Il contrasto JPEG e il rumore possono falsare la metrica; non equivale a una misura ottica assoluta.
-- Registrazione traslazionale a due scale seguita da raffinamento subpixel fino a incrementi di 0,25 pixel e correzione di piccole rotazioni (ricerca limitata, circa ±2°). Ricampionamento bilineare; non corregge prospettiva, parallasse o rolling shutter.
-- Fusione pesata con transizioni graduali su ogni pixel in **tutte** le modalità. Niente scarti netti di blocchi. Media in luce lineare, confidenza cromatica/luminanza, maschera locale smussata.
-- Autofocus singolo in modalità AUTO prima della sequenza (se supportata), tentativo di mantenere il fuoco; blocco AWB e AE (AE escluso dal bracketing HDR), riapplicazione quando il driver li azzera. Camera1 non può garantire il blocco fisico su tutti gli HAL.
-- Nuovo pannello ⚙: nitidezza, filtro spaziale anti-rumore, intensità HDR, sensibilità al movimento, selezione riferimento/scarto mossi, autofocus, AWB, rotazione, JPEG originale, super-risoluzione. Preferenze persistenti, ripristino predefiniti. L'opzione di conservazione originale salva il JPEG di riferimento inalterato (anche EXIF originale); Ultima foto permette di aprire l'elaborata o l'originale.
-- **Super-risoluzione 2× sperimentale** opzionale in Dettaglio: registrazione e proiezione dei campioni originali su una griglia doppia (shift-and-add), con fusione conservativa e ripiego sulla fusione ordinaria per i punti mancanti. Richiede almeno quattro frame accettati, tre fasi subpixel e almeno 55% di copertura. Se insufficiente, non produce output ingrandito. Per limitare RAM, questa opzione riduce l'input a circa 1 MP, output fino a circa 4 MP; disponibile con heap ≥192 MB. Non garantisce dettaglio maggiore della modalità Dettaglio normale, che usa fino a 10 MP, né accesso al sensore 48 MP. Lasciarla spenta nel normale utilizzo.
-- Workflow release non debuggabile, firma APK con chiave dell'utente e verifica `apksigner`/`zipalign`; SHA-256 dell'APK firmato incluso nell'artifact. Nessun keystore incluso o pubblicato.
+NightStack è una fotocamera alternativa per Android, progettata per migliorare le fotografie attraverso la combinazione di più scatti della stessa scena. È particolarmente indicata per gli ambienti poco illuminati, le scene ad alto contrasto e le fotografie in cui si desiderano maggiore dettaglio o minore rumore digitale.
 
-## 1. Aggiornare il repository GitHub
+Non è legata a un marchio o a un modello di smartphone: può essere utilizzata su dispositivi compatibili, con sistema originale o custom ROM, anche senza supporto avanzato alle Camera2 API. Tutta l'elaborazione avviene direttamente sul dispositivo, senza connessione a Internet e senza necessità di root.
 
-Conservare la 0.2.1 funzionante (per esempio un tag o una copia del repository). Estrarre lo ZIP nella copia locale del repository esistente, sovrascrivendo i file, inclusa `.github/workflows/build.yml`. La radice contiene `app/`, `.github/`, `tests/`, `tools/`, `settings.gradle`. Non caricare lo ZIP come unico file.
+> NightStack è attualmente in versione sperimentale. La qualità delle immagini e la disponibilità di alcune funzioni dipendono dalle capacità della fotocamera del dispositivo.
 
-Si può usare GitHub Desktop o CMD nella radice del repository già clonato:
+## Download e installazione
 
-```cmd
-git add .
-git commit -m "NightStack 0.3.0 release"
-git push
-```
+**[Scarica NightStack da GitHub](https://github.com/fparri/nightstack/releases)**
 
-Se si preferisce il caricamento via browser, conservare l'albero delle cartelle e modificare esplicitamente `.github/workflows/build.yml`. Non sostituire la cartella `.git`.
+Se l'APK non è ancora disponibile nella sezione Releases, è possibile scaricarlo dalla sezione [Actions](https://github.com/fparri/nightstack/actions), accedendo a GitHub e aprendo l'ultima compilazione completata con successo. Nella sezione Artifacts, selezionare l'archivio `NightStack-0.3.0-release-signed` ed estrarre il file `NightStack-0.3.0-release.apk`.
 
-## 2. Creare la chiave release UNA SOLA VOLTA (Windows)
+1. Scarica il file APK release firmato.
+2. Aprilo sullo smartphone Android.
+3. Se richiesto, autorizza l'installazione di app da questa fonte nelle impostazioni di Android.
+4. Installa NightStack e concedi il permesso di utilizzare la fotocamera.
 
-La prima release usa una chiave nuova, diversa dalla debug. Non è necessario Android Studio; per generare il keystore basta Java JDK (17 o superiore, ad esempio Temurin) e Python 3. Il JDK deve avere `keytool` nel PATH oppure `JAVA_HOME` configurato. [Temurin JDK](https://adoptium.net/temurin/releases/).
+Se hai già installato una precedente versione firmata con una chiave diversa (ad esempio una versione debug), potrebbe essere necessario disinstallarla prima di procedere. Salva prima le fotografie e tieni presente che le impostazioni dell'app verranno eliminate.
 
-Aprire CMD nella radice del progetto ed eseguire:
+## Modalità fotografiche
 
-```cmd
-py tools\create_release_key.py
-```
+| Modalità | Descrizione | Quando utilizzarla |
+| --- | --- | --- |
+| **Naturale** | Combina più scatti mantenendo un aspetto equilibrato e fedele alla scena. | Fotografie quotidiane e scene ben illuminate. |
+| **Notte** | Riduce il rumore e recupera la luminosità delle zone più scure. | Paesaggi notturni, interni bui e scene con poca luce. |
+| **HDR+** | Combina esposizioni differenti, quando supportate, per migliorare l'equilibrio tra ombre e alte luci. | Controluce, tramonti e interni con finestre luminose. |
+| **Dettaglio** | Privilegia la nitidezza e le texture, utilizzando una risoluzione superiore quando disponibile. | Architettura, natura, oggetti e superfici ricche di dettagli. |
+| **Anti-rumore** | Riduce il rumore digitale preservando i contorni, senza schiarire automaticamente la scena. | Interni, soggetti statici e fotografie in condizioni di luce difficili. |
 
-Se `py` non esiste, usare `python tools\create_release_key.py`. Lo script chiede una password tramite keytool e crea fuori dal repository, nella home dell'utente (`%USERPROFILE%\NightStack-signing-private`):
+## Come scattare
 
-- `nightstack.p12`: keystore PKCS12 privato, alias `nightstack`, RSA 3072, validità 10000 giorni.
-- `NIGHTSTACK_KEYSTORE_BASE64.txt`: contenuto del keystore codificato in Base64, una sola riga. Base64 NON è cifratura; il file è sensibile quanto il keystore.
+1. Apri NightStack e inquadra il soggetto con la fotocamera posteriore.
+2. Scegli la modalità fotografica.
+3. Seleziona il numero di fotogrammi da acquisire.
+4. Se necessario, tocca l'anteprima per mettere a fuoco al centro.
+5. Premi **Scatta** e mantieni il telefono il più fermo possibile durante l'acquisizione.
+6. Attendi il messaggio **Foto salvata**. Premi **Ultima foto** per visualizzare il risultato.
 
-Conservare in luogo sicuro la chiave e la password (backup separato); non caricarli nel repository, non inviarli in chat e non pubblicarli. Lo script non sovrascrive una chiave esistente. Se si perde la chiave, non sarà possibile aggiornare le app già firmate con essa mantenendo la stessa installazione.
+Puoi interrompere una sequenza utilizzando il pulsante **Annulla**.
 
-### Aggiungere i due Secrets GitHub
+### Quanti fotogrammi scegliere?
 
-Nel repository, `Settings → Secrets and variables → Actions → New repository secret`:
+| Impostazione | Fotogrammi | Utilizzo consigliato |
+| --- | ---: | --- |
+| **Rapido** | 4 | Scatti veloci, scene ben illuminate. |
+| **Equilibrato** | 8 | Miglior compromesso iniziale tra qualità e tempi di acquisizione. |
+| **Profondo** | 12 | Scene statiche, fotografia notturna e telefono appoggiato o su treppiede. |
 
-| Name | Secret |
-| --- | --- |
-| `NIGHTSTACK_KEYSTORE_BASE64` | Tutto il testo del file `NIGHTSTACK_KEYSTORE_BASE64.txt` |
-| `NIGHTSTACK_KEYSTORE_PASSWORD` | Password scelta durante la generazione |
+Un numero maggiore di scatti può ridurre il rumore, ma aumenta i tempi di acquisizione ed elaborazione. Non garantisce sempre una fotografia migliore, soprattutto in presenza di movimento.
 
-È possibile aprire il Base64 con Blocco note e copiarlo per intero. Non incollarlo in `build.yml`. Dopo l'inserimento, si può eliminare il file Base64 locale se non serve; conservare il `.p12` originale. Non rigenerare la chiave per le versioni successive.
+## Impostazioni avanzate
 
-## 3. Compilare la release su GitHub
+Premi l'icona dell'ingranaggio (⚙) per accedere ai controlli di elaborazione. I valori predefiniti costituiscono un buon punto di partenza.
 
-`Actions → Build NightStack Release APK → Run workflow`, scegliendo il ramo predefinito (normalmente `main`). Il push sul ramo predefinito avvia anche la build automatica. Per sicurezza la firma è limitata a quel ramo; pull request e altri rami non ricevono la chiave. In caso di repository pubblico, controllare i permessi di modifica del workflow e non eseguire codice non fidato con accesso ai secret.
+| Impostazione | Funzione | Predefinito |
+| --- | --- | ---: |
+| Nitidezza | Regola la definizione dei dettagli. | 35% |
+| Filtro anti-rumore | Riduce il rumore residuo nella modalità Anti-rumore. | 50% |
+| Intensità HDR | Regola l'intensità dell'elaborazione HDR. | 65% |
+| Correzione movimento | Regola quanto selettivamente vengono combinati i fotogrammi in presenza di differenze tra gli scatti. | 70% |
 
-Il workflow esegue test Java, `:app:assembleRelease`, allinea il file con Build Tools 35.0.0, firma tramite `apksigner` con i Secrets e verifica la firma, quindi pubblica l'artifact e avvia lint. Il file installabile è:
+Sono inoltre disponibili le seguenti opzioni:
 
-- Artifact **`NightStack-0.3.0-release-signed`**
-- APK **`NightStack-0.3.0-release.apk`** + `SHA256SUMS.txt`
+- **Mantieni autofocus durante la sequenza** – aiuta a mantenere coerente la messa a fuoco, quando supportato.
+- **Blocca bilanciamento del bianco** – limita le variazioni cromatiche tra i fotogrammi, quando supportato.
+- **Scegli lo scatto migliore e scarta i mossi** – privilegia i fotogrammi più nitidi.
+- **Compensa piccole rotazioni** – aiuta a correggere piccoli movimenti del telefono durante l'acquisizione.
+- **Conserva il JPEG originale di riferimento** – salva anche il fotogramma di riferimento prima dell'elaborazione NightStack.
+- **Super-risoluzione 2× (Dettaglio, sperimentale)** – tenta di ricostruire dettagli utilizzando i piccoli spostamenti tra gli scatti.
 
-Se i Secrets mancano o si compila da un ramo non autorizzato, viene pubblicato soltanto `NightStack-0.3.0-release-UNSIGNED`: è un APK release ma **non installabile**; non è una debug. Se la firma fallisce, aprire il log di `Sign and verify release APK`. Gli APK firmati sono artifact del workflow, non release pubblicate automaticamente nella scheda Releases. È possibile allegare manualmente il file firmato a una GitHub Release.
+Le prime quattro opzioni sono attive per impostazione predefinita; le ultime due sono disattivate. Premi **Salva** per applicare le modifiche. Per tornare ai valori iniziali, premi **Ripristina** e poi **Salva**.
 
-L'app è non debuggabile (`release { debuggable false; minifyEnabled false }`). Ho lasciato R8/minificazione disabilitata per facilitare la verifica di questa versione sperimentale, senza ricorrere alla debug.
+### Super-risoluzione sperimentale
 
-### Installazione sul telefono
+La super-risoluzione è disponibile nella modalità Dettaglio sui dispositivi con memoria sufficiente. Utilizza fotogrammi con piccoli spostamenti reciproci per tentare di ricostruire un'immagine a risoluzione superiore. Se non ci sono abbastanza informazioni, l'app torna alla fusione ordinaria.
 
-L'applicationId rimane `it.nightstack.camera`; versionCode 4. La debug precedente e la release hanno normalmente firme differenti. Se Android rifiuta l'aggiornamento, fare prima una copia delle foto `Pictures/NightStack`, quindi disinstallare la 0.2.1 debug (le preferenze dell'app andranno perse) e installare la release. Non disinstallare le release future: utilizzare la stessa chiave, lo stesso applicationId e incrementare versionCode. Da ADB:
+Questa funzione lavora attualmente con immagini sorgente di circa 1 megapixel e può produrre immagini fino a circa 4 megapixel. Non garantisce risultati migliori della normale modalità Dettaglio, che può utilizzare una risoluzione più elevata. Per l'uso quotidiano è consigliabile lasciarla disattivata.
 
-```cmd
-adb install -r NightStack-0.3.0-release.apk
-```
+## Dove vengono salvate le fotografie?
 
-In caso di `INSTALL_FAILED_UPDATE_INCOMPATIBLE` verificare firma e versione, poi applicare la procedura di migrazione appena descritta.
+Le immagini sono salvate in formato JPEG nella cartella:
 
-## 4. Uso e impostazioni
+`Pictures/NightStack`
 
-| Modalità | Elaborazione |
-| --- | --- |
-| Naturale | Fusione temporale; nitidezza finale configurabile |
-| Notte | Fusione temporale, curva adattiva di recupero ombre |
-| HDR+ | Bracketing 0 / -1,5 / +1,5 EV, normalizzazione stimata dai JPEG, fusione pesata e tone mapping configurabile; fallback se EV non disponibili |
-| Dettaglio | Risoluzione fino a 8/10 MP secondo heap/sorgente; sharpening adattivo; SR opzionale |
-| Anti-rumore | Fusione + filtro spaziale preserva-bordi regolabile; nessun aumento automatico luminosità |
+Sono accessibili dalla galleria fotografica o dal gestore file dello smartphone. Il JPEG elaborato viene salvato con qualità 96/100.
 
-4, 8 o 12 frame. Consigliato inizialmente 8; 12 su soggetti fermi. Nelle altre modalità la sorgente è limitata a 6 MP (3 MP per heap ridotto). Il JPEG finale è SDR qualità 96. Il pulsante ⚙ apre le impostazioni, `?` mostra diagnostica Camera1. Mantieni il telefono fermo, soprattutto con HDR e Notte. I JPEG della raffica sono acquisiti prima della fusione, quindi la fase di elaborazione può durare più della precedente. Il limite di memoria è euristico e non esclude OOM su ROM particolari.
+Per confrontare il risultato con la fotografia di partenza, attiva **Conserva il JPEG originale di riferimento** prima dello scatto. NightStack salverà due immagini, quella elaborata e quella originale (riconoscibile dal nome `NightStack_ORIGINAL_...jpg`). Il pulsante **Ultima foto** permette di scegliere quale visualizzare.
 
-Predefiniti: nitidezza 35%, anti-rumore 50% (solo filtro spaziale in Anti-rumore), HDR 65%, correzione movimento 70%; migliore scatto, rotazione, autofocus e AWB attivi; originale e SR disattivati. In Dettaglio la nitidezza è più incisiva; in Anti-rumore più conservativa. Nitidezza 0 disabilita il filtro. La correzione movimento aumenta la selettività dei pesi, non è un controllo geometrico dell'allineamento.
+L'originale è il JPEG fornito dalla fotocamera del telefono, senza l'elaborazione aggiuntiva di NightStack; non è un file RAW.
 
-**Primo collaudo suggerito:** HDR+ 8 frame con e senza JPEG originale su soggetto fermo; confrontare cinturino giallo, trama della custodia e riflessi. Provare nitidezza 35–45% e filtro movimento 70%. Confrontare con 0.2.1 nelle stesse condizioni. Ripetere in Notte e Dettaglio. Solo dopo provare SR (off di default) e confrontarla con Dettaglio normale.
+## Consigli per ottenere risultati migliori
 
-## 5. Verifiche effettuate
+| Situazione | Modalità | Fotogrammi |
+| --- | --- | ---: |
+| Foto diurna | Naturale | 4–8 |
+| Strada illuminata di notte | Notte | 8 |
+| Paesaggio notturno con telefono stabile | Notte | 12 |
+| Tramonto o controluce | HDR+ | 8 |
+| Stanza con finestra luminosa | HDR+ | 8–12 |
+| Paesaggi, monumenti e texture | Dettaglio | 8 |
+| Interni poco illuminati | Anti-rumore | 8–12 |
 
-`bash tests/run.sh` (Java compilato con `--release 17`), test sintetici, non fotografie reali:
+Per le scene molto buie, appoggia il telefono su una superficie stabile o utilizza un treppiede. Evita soggetti in rapido movimento e non cambiare inquadratura durante la sequenza. Se il risultato appare troppo morbido o artificiale, prova a ridurre il numero di scatti o a regolare la nitidezza e l'intensità HDR.
 
-- MSE fotogramma singolo → fusione neutra 8 frame: 81,00 → 5,45; in 0.2.1 era 11,11 sullo stesso test.
-- MSE Anti-rumore: 5,45 → 2,91 rispetto alla fusione neutra del test.
-- Piccole rotazioni e traslazioni subpixel: MSE 1,047 con sola traslazione subpixel → 0,286 con compensazione rotazione.
-- Salto artificiale massimo sui confini dei vecchi blocchi: HDR 1/255, altre modalità 0/255 nella scena sintetica specifica.
-- Passano selezione riferimento, esclusione frame piatto, deghosting, recupero ombre/alte luci, EV ignorata, dimensioni, nitidezza, SR con fasi differenti e fallback senza diversità.
-- XML/YAML controllati; parsing sintattico sorgenti Java. Non disponibile SDK Android in questo ambiente: compilazione completa, lint Android, firma APK e collaudo su Galaxy A33 da eseguire tramite GitHub/dispositivo. La firma release non è stata materialmente eseguita qui; serve la tua chiave.
+## Compatibilità e limitazioni
 
-Non sono garantiti risultati equivalenti alla fotocamera Samsung, RAW, Ultra HDR, messa a fuoco bloccata su ogni HAL, tutte le lenti, o eliminazione di ogni artefatto. Non si interviene sulla ROM. Non sono presenti librerie esterne nell'app; strumenti di compilazione e firma sono esterni solo al runtime.
+- Android 10 o successivo, con fotocamera posteriore accessibile tramite Camera1.
+- Compatibile potenzialmente con smartphone di diversi produttori, sia con ROM originali sia con custom ROM; non è garantito il funzionamento su ogni dispositivo.
+- Non richiede root, servizi proprietari del produttore, RAW o supporto avanzato alle Camera2 API.
+- La risoluzione dipende dalla fotocamera e dalla memoria disponibile. L'elaborazione ordinaria arriva indicativamente fino a 6 MP, mentre Dettaglio può arrivare fino a 10 MP.
+- L'HDR con esposizioni differenziate dipende dal supporto del dispositivo. Se le esposizioni non sono effettivamente distinte, il risultato può essere una fusione a esposizione singola; controlla il messaggio mostrato dopo il salvataggio.
+- Non tutte le fotocamere o lenti dello smartphone sono necessariamente accessibili. La versione attuale utilizza la fotocamera posteriore.
+- Le immagini sono JPEG SDR. HDR+ è il nome della modalità di NightStack, non la tecnologia proprietaria Google HDR+ né il formato Ultra HDR.
+
+## Privacy
+
+NightStack funziona completamente offline. Non richiede registrazione o account, non richiede il permesso di accesso a Internet e non invia fotografie a servizi esterni. Gli scatti vengono elaborati localmente e salvati sul dispositivo. Il permesso della fotocamera è necessario per acquisire le immagini.
+
+## Assistenza e segnalazioni
+
+In caso di problemi con la fotocamera, verifica che il permesso sia stato concesso e che altre applicazioni non la stiano utilizzando. Puoi aprire il pulsante **?** per consultare le informazioni della fotocamera e tentare di riavviarla.
+
+Per segnalare un problema o proporre un miglioramento, visita la sezione [Issues di GitHub](https://github.com/fparri/nightstack/issues). Indica, se possibile, modello del telefono, versione Android, ROM, modalità utilizzata e numero di fotogrammi. Allega fotografie di esempio soltanto se non contengono informazioni personali che non desideri condividere.
+
+---
+
+**NightStack 0.3.0** · Fotografia computazionale indipendente per Android.
