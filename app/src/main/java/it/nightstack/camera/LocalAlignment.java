@@ -25,6 +25,6 @@ public final class LocalAlignment {
         }}
     }
     private static double cost(int[] ref,int w,int h,Sampler sampler,int x,int y,double dx,double dy,int radius,int stride){double sum=0;int n=0;for(int j=y-radius;j<=y+radius;j+=stride)for(int i=x-radius;i<=x+radius;i+=stride){if(i<0||i>=w||j<0||j>=h)continue;int p=sampler.sample(i+dx,j+dy);if(p<0)continue;sum+=Math.min(45,Math.abs(NoiseMap.luma(ref[j*w+i])-p));n++;}return n<20?Double.POSITIVE_INFINITY:sum/n;}
-    private float value(float[] a,int x,int y){int i=Math.min(nx-2,x/cell),j=Math.min(ny-2,y/cell);float u=(x-i*cell)/(float)cell,v=(y-j*cell)/(float)cell;return (1-v)*((1-u)*a[j*nx+i]+u*a[j*nx+i+1])+v*((1-u)*a[(j+1)*nx+i]+u*a[(j+1)*nx+i+1]);}
-    public float x(int x,int y){return value(dx,x,y);}public float y(int x,int y){return value(dy,x,y);}
+    private float value(float[] a,double x,double y){int i=Math.min(nx-2,(int)(x/cell)),j=Math.min(ny-2,(int)(y/cell));float u=(float)((x-i*cell)/cell),v=(float)((y-j*cell)/cell);return (1-v)*((1-u)*a[j*nx+i]+u*a[j*nx+i+1])+v*((1-u)*a[(j+1)*nx+i]+u*a[(j+1)*nx+i+1]);}
+    public float x(double x,double y){return value(dx,x,y);}public float y(double x,double y){return value(dy,x,y);}
 }

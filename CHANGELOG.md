@@ -1,10 +1,14 @@
-# NightStack 0.6.0 — Resolution & Comparison
+# NightStack 0.7.0 — Hybrid Out-of-Core Fusion
 
-- Selettore risoluzione JPEG Camera1, automatica o manuale, con dimensioni reali e stima memoria; scelta persistente. Nessun downsampling nascosto in modalità manuale; controllo del JPEG effettivo e della dimensione negoziata dal driver.
-- Comparazione a schermo intero, pinch, pan sincronizzato, doppio tocco, +/−, 100% e Adatta; slider originale/elaborata indipendente dallo zoom.
-- Decodifica asincrona delle regioni JPEG visibili, con anteprima leggera e orientamento EXIF 1–8; fallback all’anteprima dichiarato in caso di errore. Limite di 2 MP per regione decodificata e per foto, con sottocampionamento adattivo.
-- Conservazione JPEG originale predefinita per nuove installazioni, senza sovrascrivere preferenze salvate.
-- Test JVM aggiunti per politica risoluzione, orientamento, pan e zoom. Gli algoritmi fotografici 0.5.0 non sono stati modificati.
-- Camera1 esclusiva, zero librerie esterne. Compilazione APK, driver e UI Android da verificare su dispositivo.
+- Camera1 esclusiva; Java 17 e API native Android, zero nuove dipendenze runtime.
+- Nuovo percorso CPU su cache privata, con JPEG regionali, registrazione globale e locale comune, fusione a tessere con halo 64 px, raster ARGB temporaneo e codifica JPEG baseline 4:4:4 a 8 righe.
+- Motori Automatico (RAM se possibile, altrimenti cache), RAM, Ibrido e Disco (tessere più piccole). Budget cache 512 MiB–8 GiB; diagnostica di heap, spazio e motore. Selezione manuale a risoluzione nativa, senza riduzione silenziosa. Auto privilegia fino a 12 MP.
+- Correzione HDR su guida globale; filtri spaziali applicati con margini sovrapposti. GPU e SR rimangono nel percorso RAM. Il percorso cache non è pixel-identico al motore RAM.
+- Pulizia temporanei a fine operazione, annullamento, errore e al primo avvio del processo dopo una chiusura anomala.
+- Confronto zoom sincronizzato 0.6 mantenuto. Workflow e EXIF aggiornati; versionCode 8.
+- Test JVM, incluso burst procedurale di 8 immagini 4000×3000 con heap massimo di 128 MiB, superati. Android SDK e telefono non disponibili: APK e decoder regionali, EXIF, UI, prestazioni reali e compatibilità driver non verificati.
 
-Per le modifiche precedenti: CHANGELOG-0.5.0.md.
+## Limiti noti
+Il budget è prudenziale e non misura le allocazioni native del driver. L'encoder proprietario 4:4:4 è sperimentale e non usa la scala qualità Android 96. La cache può rallentare significativamente la fusione, in particolare ad alta risoluzione o con molti fotogrammi. Il supporto 24/48 MP e oltre non è collaudato. La modalità Disco richiede comunque RAM per singole regioni, JPEG di acquisizione e decodifica. Non è una memoria virtuale senza limiti.
+
+Versioni precedenti: [0.6.0](CHANGELOG-0.6.0.md), [0.5.0](CHANGELOG-0.5.0.md), [0.4.0](CHANGELOG-0.4.0.md).

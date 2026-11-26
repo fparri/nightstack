@@ -23,6 +23,26 @@ public final class Fusion {
     private final NoiseMap noiseMap;
     private final DirectionMap directions;
     private LocalAlignment localAlignment;
+    private Registration registration;
+    private boolean prealigned;
+    private int globalMedian=-1,globalBrackets=-1;
+    /** Coordinate mapping in registration image pixels, reference -> source. */
+    public static final class Registration {
+        final double dx,dy,cos,sin,ev; final int w,h; final LocalAlignment local;
+        Registration(Transform t,double ev,int w,int h,LocalAlignment local){dx=t.dx;dy=t.dy;cos=t.cos;sin=t.sin;this.ev=ev;this.w=w;this.h=h;this.local=local;}
+        public double ev(){return ev;}
+        public double x(double x,double y){double cx=(w-1)*.5,cy=(h-1)*.5;double ix=Math.max(0,Math.min(w-1,x)),iy=Math.max(0,Math.min(h-1,y));return cx+dx+cos*(x-cx+(local==null?0:local.x(ix,iy)))-sin*(y-cy+(local==null?0:local.y(ix,iy)));}
+        public double y(double x,double y){double cx=(w-1)*.5,cy=(h-1)*.5;double ix=Math.max(0,Math.min(w-1,x)),iy=Math.max(0,Math.min(h-1,y));return cy+dy+sin*(x-cx+(local==null?0:local.x(ix,iy)))+cos*(y-cy+(local==null?0:local.y(ix,iy)));}
+    }
+    public Registration registration(){return registration;}
+    public int median(){int[] hist=new int[256];int count=0;for(int i=0;i<ref.length;i+=17){hist[lum(ref[i])]++;count++;}int m=0,sum=0;while(m<255&&(sum+=hist[m])<(count+1)/2)m++;return m;}
+    public void globalTone(int median,int brackets){globalMedian=median;globalBrackets=brackets;}
+    /** Prewarped RGB tile; -1 is an invalid sample, valid samples are 24-bit RGB. */
+    public boolean addRegistered(int[] pixels,double ev){if(pixels.length!=ref.length)throw new IllegalArgumentException();prealigned=true;localAlignment=null;try{return addWeighted(pixels,new Transform(0,0,0),ev,mode==Mode.HDR?normalization(ev):null,mode==Mode.HDR);}finally{prealigned=false;}}
+    public int[] finishTile(){return finish(null);}
+    /** Global, low-resolution HDR correction map, shared by all output tiles. */
+    public byte[] hdrCorrection(){if(exposureGuide==null||bracketed==0)return null;int[] before=finishHdr(),after=before.clone();exposureGuide.apply(after,options.hdr,this::checkCancelled);byte[] map=new byte[before.length];for(int i=0;i<map.length;i++)map[i]=(byte)(lum(after[i])-lum(before[i]));return map;}
+
     private final ExposureGuide exposureGuide;
     private java.util.function.BooleanSupplier cancelled=()->false;
     public void setCancellation(java.util.function.BooleanSupplier c){cancelled=c;}
@@ -127,7 +147,7 @@ public final class Fusion {
     }
     public boolean add(int[] frame){return add(frame,0);}
     public boolean add(int[] frame,double requestedEv){
-        checkCancelled();localAlignment=null;
+        checkCancelled();localAlignment=null;registration=null;
         if(frame.length!=ref.length||accepted>=16)return false;
         double ev=mode==Mode.HDR?estimateEv(frame,0,0):0;
         int[] lut=mode==Mode.HDR?normalization(ev):null;
@@ -158,12 +178,12 @@ public final class Fusion {
             if(Math.abs(requestedEv)>=.25&&Math.abs(ev)>=.35&&requestedEv*ev<0)return false;
             lut=normalization(ev);
             prepareLocal(frame,tr,lut);
-            boolean ok=addWeighted(frame,tr,ev,lut,true);
+            boolean ok=addWeighted(frame,tr,ev,lut,true);if(ok)registration=new Registration(tr,ev,w,h,localAlignment);
             if(ok&&Math.abs(ev)>=.25){double cx=(w-1)*.5,cy=(h-1)*.5;exposureGuide.add((x,y)->{double xx=x-cx+localAlignment.x(x,y),yy=y-cy+localAlignment.y(x,y);return sample(frame,cx+tr.dx+tr.cos*xx-tr.sin*yy,cy+tr.dy+tr.sin*xx+tr.cos*yy);},(x,y)->ref[y*w+x],lut,this::checkCancelled);}
             return ok;
         }
         if(drizzle==null)prepareLocal(frame,tr,null);
-        boolean ok=addWeighted(frame,tr,0,null,false);
+        boolean ok=addWeighted(frame,tr,0,null,false);if(ok)registration=new Registration(tr,0,w,h,localAlignment);
         if(ok&&drizzle!=null)drizzle.add(frame,tr,ref,options.ghost);
         return ok;
     }
@@ -213,6 +233,7 @@ public final class Fusion {
         localAlignment=new LocalAlignment(ref,w,h,(x,y)->{double xx=x-cx,yy=y-cy;int p=sample(frame,cx+t.dx+t.cos*xx-t.sin*yy,cy+t.dy+t.sin*xx+t.cos*yy);return p<0?-1:normalizedLum(p,lut);},this::checkCancelled);
     }
     private void alignedRow(int[] frame,Transform t,int y,int[] row){
+        if(prealigned){System.arraycopy(frame,y*w,row,0,w);return;}
         double cx=(w-1)*.5,cy=(h-1)*.5,yy=y-cy;
         double sx=cx+t.dx-t.cos*cx-t.sin*yy,sy=cy+t.dy-t.sin*cx+t.cos*yy;
         for(int x=0;x<w;x++,sx+=t.cos,sy+=t.sin){if(localAlignment==null)row[x]=sample(frame,sx,sy);else{double dx=localAlignment.x(x,y),dy=localAlignment.y(x,y);row[x]=sample(frame,sx+t.cos*dx-t.sin*dy,sy+t.sin*dx+t.cos*dy);}}
@@ -296,7 +317,7 @@ public final class Fusion {
     public int[] finish(){return finish(null);}
     public int[] finish(Developer developer){
         int[] out=mode==Mode.HDR?finishHdr():finish(mode==Mode.NIGHT);
-        if(exposureGuide!=null&&bracketed>0)exposureGuide.apply(out,options.hdr,this::checkCancelled);
+        if(exposureGuide!=null&&bracketed>0&&globalBrackets<0)exposureGuide.apply(out,options.hdr,this::checkCancelled);
         if(drizzle!=null){out=drizzle.finish(out);drizzle=null;}
         int ow=outputWidth(),oh=outputHeight();
         int noise=mode==Mode.NIGHT?options.noise/2:mode==Mode.DENOISE?options.noise:0;
@@ -307,7 +328,7 @@ public final class Fusion {
     private int[] finishHdr(){
         int[] out=new int[ref.length],tone=new int[4096];
         // Soft shoulder: linear radiance above reference white is compressed rather than clipped.
-        for(int i=0;i<4096;i++){double x=4.0*i/4095;double mix=options.hdr/100.0;double v=bracketed==0?Math.min(1,x):(1-mix)*Math.min(1,x)+mix*x*(1+x/16)/(1+x);tone[i]=SRGB[clamp((int)Math.round(v*4095),0,4095)];}
+        for(int i=0;i<4096;i++){double x=4.0*i/4095;double mix=options.hdr/100.0;double v=(globalBrackets>=0?globalBrackets:bracketed)==0?Math.min(1,x):(1-mix)*Math.min(1,x)+mix*x*(1+x/16)/(1+x);tone[i]=SRGB[clamp((int)Math.round(v*4095),0,4095)];}
         for(int i=0;i<out.length;i++){
             if(i%w==0)checkCancelled();
             int q=ref[i],weight=n[i]&255;
@@ -325,6 +346,7 @@ public final class Fusion {
         int[] hist=new int[256];int samples=0;
         for(int i=0;i<ref.length;i+=17){hist[lum(ref[i])]++;samples++;}
         int median=0,sum=0;while(median<255&&(sum+=hist[median])<samples/2)median++;
+        if(globalMedian>=0)median=globalMedian;
         double gain=night?Math.max(1.0,Math.min(2.8,Math.pow(85.0/Math.max(12,median),0.85))):1.0;
         int[] tone=new int[4096];
         for(int i=0;i<tone.length;i++){double v=i/4095.0;v=gain*v/(1+(gain-1)*v);double s=v<=0.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-0.055;tone[i]=Math.max(0,Math.min(255,(int)Math.round(s*255)));}

@@ -1,3 +1,4 @@
+NightStack 0.7.0 — JVM Java 17, dati sintetici (non Android)
 NATURAL maximum artificial tile-boundary jump: 0
 NIGHT maximum artificial tile-boundary jump: 0
 HDR maximum artificial tile-boundary jump: 1
@@ -14,5 +15,8 @@ PASS: cancellation and memory budget
 PASS: 512k-pixel fusion and develop fallback; hash=-1295590270
 PASS: identical output with 1 and 4 available processors
 PASS: native resolution policy, 8 EXIF orientations, region geometry, pan bounds, anchored zoom
-
-Limitazioni: test Java 17 su JVM; APK, gesture, BitmapRegionDecoder, driver e UI Android non collaudati. Motore fotografico invariato.
+PASS: tiled fusion 513x387, 3 frames, JPEG decoded, MSE 1.981
+PASS: cache budget and cancellation
+PASS: 12 MP, 8 frames under -Xmx128m; raster 48000000 bytes, JPEG 5040702 bytes, largest reference region 147456 px, 22.4 s
+PASS: tiled HDR recognizes exposure variation and writes full raster (separate run)
+Android APK not built: SDK unavailable.

@@ -2,7 +2,7 @@
 
 **Fotografia computazionale per Android. Più scatti, una sola fotografia.**
 
-Versione 0.6.0 · Android 10+ · Elaborazione offline
+Versione 0.7.0 · Android 10+ · Elaborazione offline
 
 NightStack è una fotocamera alternativa per Android, progettata per migliorare le fotografie attraverso la combinazione di più scatti della stessa scena. È particolarmente indicata per gli ambienti poco illuminati, le scene ad alto contrasto e le fotografie in cui si desiderano maggiore dettaglio o minore rumore digitale.
 
@@ -61,7 +61,7 @@ Sono inoltre disponibili le seguenti opzioni:
 - **Conserva il JPEG originale di riferimento** – salva anche il fotogramma di riferimento prima dell'elaborazione NightStack.
 - **Super-risoluzione 2× (Dettaglio, sperimentale)** – tenta di ricostruire dettagli utilizzando i piccoli spostamenti tra gli scatti.
 
-Le opzioni di autofocus, AWB, selezione dei fotogrammi e rotazione sono attive per impostazione predefinita. Il salvataggio originale, SR e GPU sono disattivati. Premi **Salva** per applicare le modifiche. Per tornare ai valori iniziali, premi **Ripristina** e poi **Salva**.
+Le opzioni di autofocus, AWB, selezione dei fotogrammi e rotazione sono attive per impostazione predefinita. Il salvataggio originale è attivo nelle nuove installazioni; SR e GPU sono disattivati. Premi **Salva** per applicare le modifiche. Per tornare ai valori iniziali, premi **Ripristina** e poi **Salva**.
 
 ### Super-risoluzione sperimentale
 
@@ -75,7 +75,7 @@ Le immagini sono salvate in formato JPEG nella cartella:
 
 `Pictures/NightStack`
 
-Sono accessibili dalla galleria fotografica o dal gestore file dello smartphone. Il JPEG elaborato viene salvato con qualità 96/100.
+Sono accessibili dalla galleria fotografica o dal gestore file dello smartphone. Il JPEG elaborato dal motore RAM viene salvato con qualità 96/100; il percorso cache usa un encoder JPEG baseline 4:4:4 a quantizzazione propria, ad alta qualità.
 
 Per confrontare il risultato con la fotografia di partenza, attiva **Conserva il JPEG originale di riferimento** prima dello scatto. NightStack salverà due immagini, quella elaborata e quella originale (riconoscibile dal nome `NightStack_ORIGINAL_...jpg`). Il pulsante **Ultima foto** permette di scegliere quale visualizzare oppure usare il confronto interattivo con cursore. Dalla 0.6.0 il confronto è a schermo intero, con zoom sincronizzato delle due immagini, pinch, doppio tocco, trascinamento, pulsanti +/−, 100% (pixel della foto elaborata) e Adatta. L’anteprima usa bitmap campionate; quando si ingrandisce, le regioni visibili vengono decodificate direttamente dai JPEG salvati, alla risoluzione adeguata allo schermo e, quando possibile, nativa. Il testo indica se il dettaglio è nativo, adattato o non disponibile. Le due immagini condividono la stessa area normalizzata anche quando le risoluzioni differiscono. La conservazione dell’originale è attiva per impostazione predefinita nelle nuove installazioni; le preferenze esistenti vengono rispettate.
 
@@ -100,7 +100,7 @@ Per le scene molto buie, appoggia il telefono su una superficie stabile o utiliz
 - Android 10 o successivo, con fotocamera posteriore accessibile tramite Camera1.
 - Compatibile potenzialmente con smartphone di diversi produttori, sia con ROM originali sia con custom ROM; non è garantito il funzionamento su ogni dispositivo.
 - Non richiede root, servizi proprietari del produttore, RAW o supporto avanzato alle Camera2 API.
-- La risoluzione dipende dalla fotocamera e dalla memoria disponibile. Un budget conservativo viene ricalcolato prima di ogni sequenza. L'elaborazione ordinaria arriva indicativamente fino a 6 MP, mentre Dettaglio può arrivare fino a 10 MP.
+- La risoluzione dipende dalla fotocamera, dall’heap e dallo spazio cache. Il motore ibrido può elaborare risoluzioni native superiori al limite del motore RAM.
 - L'HDR con esposizioni differenziate dipende dal supporto del dispositivo. Se le esposizioni non sono effettivamente distinte, il risultato può essere una fusione a esposizione singola; controlla il messaggio mostrato dopo il salvataggio.
 - Non tutte le fotocamere o lenti dello smartphone sono necessariamente accessibili. La versione attuale utilizza la fotocamera posteriore.
 - Le immagini sono JPEG SDR. HDR+ è il nome della modalità di NightStack, non la tecnologia proprietaria Google HDR+ né il formato Ultra HDR.
@@ -117,14 +117,14 @@ Per segnalare un problema o proporre un miglioramento, visita la sezione [Issues
 
 ---
 
-**NightStack 0.6.0** · Fotografia computazionale indipendente per Android.
+**NightStack 0.7.0** · Fotografia computazionale indipendente per Android.
 
 ## Risoluzione e confronto (0.6.0)
 
 - Tocca il pulsante MP nell’angolo superiore destro dell’anteprima: vengono elencate le dimensioni JPEG dichiarate da Camera1, con megapixel e larghezza × altezza.
-- **Automatica** privilegia una dimensione nativa compatibile con il limite della modalità e con la memoria. Può ancora ridimensionare quando necessario.
-- **Manuale** memorizza la dimensione scelta e verifica il budget prima dello scatto. Non riduce silenziosamente la risoluzione: se il driver non la accetta, la RAM non è sufficiente o il JPEG restituito ha dimensioni diverse, informa l’utente. Con SR attiva la scelta rappresenta la risoluzione sorgente, non quella finale; il limite SR rimane applicabile.
-- L’elaborazione full-resolution non è garantita su ogni dispositivo: il motore CPU conserva un budget prudente di memoria. Il limite può cambiare con l’heap disponibile. Nessuna modifica agli algoritmi fotografici in questa versione.
+- **Automatica** privilegia una dimensione nativa fino a 12 MP compatibile con il motore scelto (o la più piccola disponibile se non ce ne sono); SR mantiene il proprio limite.
+- **Manuale** memorizza la dimensione scelta e verifica il budget prima dello scatto. Non riduce silenziosamente la risoluzione: se il driver non la accetta, RAM e cache non sono sufficienti o il JPEG restituito ha dimensioni diverse, informa l’utente. Con SR attiva la scelta rappresenta la risoluzione sorgente, non quella finale; il limite SR rimane applicabile.
+- L’elaborazione full-resolution non è garantita su ogni dispositivo: anche la cache richiede una quantità minima di RAM e dipende dai limiti del driver.
 - Confronta la stessa area al 100% e prova una scena statica in luce scarsa. Il JPEG originale è già elaborato dal driver, non è RAW; la fusione non deve necessariamente produrre una differenza visibile in luce buona.
 
 ## Motore 0.5.0
@@ -136,3 +136,13 @@ Nelle impostazioni avanzate, abilita Accelerazione GPU sviluppo (sperimentale). 
 
 ### Interfaccia
 Views Android native con stile ispirato a Material 3: controlli da almeno 48 dp, layout a due colonne per finestre ampie, impostazioni e pannello dei controlli scorrevoli, insets per barre di sistema, feedback aptico e indicazione visiva del fuoco. Icona adattiva con variante monocromatica. Nessuna dipendenza Material/Compose. Verificare su schermi reali, TalkBack, dimensioni carattere grandi e rotazione su tablet.
+
+## Motore ibrido (0.7.0)
+
+Per scattare a 12 MP: apri Impostazioni avanzate → Memoria e prestazioni, seleziona Automatico oppure Ibrido – RAM + cache, imposta il limite cache a 1 GiB (2 GiB se serve), disattiva SR, quindi seleziona la risoluzione 4000 × 3000 nel menu MP se esposta da Camera1. In Automatico il motore usa RAM quando il budget lo consente, altrimenti cache. RAM forza il percorso precedente. Ibrido forza le tessere dimensionate dinamicamente (128/256/512); Disco usa tessere da al massimo 256 px.
+
+Il percorso cache salva i JPEG acquisiti, registra su anteprima comune, decodifica regioni native e fonde tessere con halo di 64 px. Scrive un raster ARGB temporaneo su disco, poi codifica JPEG baseline 4:4:4 a righe di 8 pixel, senza bitmap finale completa. La risoluzione non viene ridotta. La stima di spazio include margine prudenziale per JPEG e buffer; non è il consumo misurato. Il limite impostato si applica ai temporanei della sequenza e alla riserva stimata, non alla galleria finale. La cache si pulisce al termine, all'annullamento, in caso di errore e al successivo avvio del processo dopo una chiusura anomala.
+
+GPU e super-risoluzione rimangono disponibili solo nel motore RAM. HDR su cache usa una guida globale a risoluzione ridotta; il risultato non è necessariamente identico al motore RAM. Decodificatore Camera1, buffer nativi, EXIF Android e JPEG callback possono comunque richiedere RAM. Il percorso cache può essere più lento e consumare più batteria; non si promette supporto universale 24/48/108 MP.
+
+Test opzionale: `NIGHTSTACK_LARGE_TEST=large bash tests/run.sh` verifica un burst sintetico 12 MP, 8 fotogrammi, JVM 128 MiB, inclusa generazione di un JPEG a dimensioni native. Non è un test Android.
