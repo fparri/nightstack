@@ -1,0 +1,9 @@
+NATURAL maximum artificial tile-boundary jump: 0
+NIGHT maximum artificial tile-boundary jump: 0
+HDR maximum artificial tile-boundary jump: 1
+DETAIL maximum artificial tile-boundary jump: 0
+DENOISE maximum artificial tile-boundary jump: 0
+Rotation test: 1.047 -> 0.286 MSE
+PASS: SR phase diversity and no-upscale fallback; output 640 x 480
+PASS: anti-rumore MSE 5.45 -> 2.91; detail edge enhanced; HDR clipped highlights 255/255 -> 223/236; ignored EV detected.
+PASS: MSE 81.00 -> 5.45; 8 frames; night lift, moving object and invalid size checks passed.

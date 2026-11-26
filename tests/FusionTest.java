@@ -26,11 +26,33 @@ public class FusionTest {
             int v=patch?100:95+(int)(24*Math.sin(x*.14)+21*Math.cos(y*.11)+12*Math.sin((x+y)*.17));
             a[y*W+x]=rgb(v);b[y*W+x]=rgb(v+(patch?10+(x-64)/4:0));
         }
-        Fusion f=new Fusion(a,W,H,Fusion.Mode.HDR);check(f.add(b,0),"HDR seam frame rejected");
-        int[] out=f.finish();int seam=0;
-        for(int x=96;x<=192;x+=32)for(int y=80;y<144;y++)seam=Math.max(seam,Math.abs(val(out[y*W+x])-val(out[y*W+x-1])));
-        System.out.println("HDR maximum artificial tile-boundary jump: "+seam);
-        check(seam<=4,"HDR artificial block boundary: "+seam);
+        for(Fusion.Mode mode:Fusion.Mode.values()){
+            Fusion f=new Fusion(a,W,H,mode);check(f.add(b,0),mode+" seam frame rejected");
+            int[] out=f.finish();int seam=0;
+            for(int x=96;x<=192;x+=32)for(int y=80;y<144;y++)seam=Math.max(seam,Math.abs(val(out[y*W+x])-val(out[y*W+x-1])));
+            System.out.println(mode+" maximum artificial tile-boundary jump: "+seam);
+            check(seam<=4,mode+" artificial block boundary: "+seam);
+        }
+    }
+    static int[] shifted(double dx,double dy,double angle){
+        int[] a=new int[W*H];double cx=(W-1)/2.0,cy=(H-1)/2.0,co=Math.cos(angle),si=Math.sin(angle);
+        for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+            double xx=x-cx-dx,yy=y-cy-dy,rx=Math.max(0,Math.min(W-1,cx+co*xx+si*yy)),ry=Math.max(0,Math.min(H-1,cy-si*xx+co*yy));
+            int ix=(int)rx,iy=(int)ry,jx=Math.min(W-1,ix+1),jy=Math.min(H-1,iy+1);double fx=rx-ix,fy=ry-iy;
+            double v=(1-fy)*((1-fx)*val(truth[iy*W+ix])+fx*val(truth[iy*W+jx]))+fy*((1-fx)*val(truth[jy*W+ix])+fx*val(truth[jy*W+jx]));a[y*W+x]=rgb((int)Math.round(v));
+        }return a;
+    }
+    static void advanced(){
+        check(Fusion.bestIndex(new double[]{1,5,2},new double[]{0,-1,0},false)==1,"best reference selection");
+        check(Fusion.bestIndex(new double[]{1,5,2},new double[]{0,-1,0},true)==2,"HDR baseline reference selection");
+        Fusion.Options off=new Fusion.Options(0,0,65,70,false,false,false), on=new Fusion.Options(0,0,65,70,false,true,false);
+        Fusion f=new Fusion(truth.clone(),W,H,Fusion.Mode.NATURAL,on),g=new Fusion(truth.clone(),W,H,Fusion.Mode.NATURAL,off);
+        for(double angle:new double[]{.012,-.015,.021,-.019}){int[] a=shifted(.55,-.45,angle);check(f.add(a),"rotated frame rejected");check(g.add(a),"translation-only frame rejected");}
+        double corrected=mse(f.finish()),uncorrected=mse(g.finish());System.out.printf("Rotation test: %.3f -> %.3f MSE%n",uncorrected,corrected);check(corrected<uncorrected,"rotation correction did not improve synthetic MSE");
+        int[] flat=new int[W*H];java.util.Arrays.fill(flat,rgb(75));Fusion sharp=new Fusion(truth.clone(),W,H,Fusion.Mode.NATURAL);check(Fusion.sharpness(truth,W,H)>Fusion.sharpness(flat,W,H),"sharpness metric");check(!sharp.add(flat),"flat frame accepted");
+        Fusion.Options sr=new Fusion.Options(0,0,65,50,false,false,true);Fusion same=new Fusion(truth.clone(),W,H,Fusion.Mode.DETAIL,sr);for(int i=0;i<3;i++)same.add(truth.clone());check(same.finish().length==W*H&&!same.superApplied(),"SR must not upscale identical samples");
+        Fusion multi=new Fusion(truth.clone(),W,H,Fusion.Mode.DETAIL,sr);for(double[] t:new double[][]{{.5,0},{0,.5},{.5,.5},{-.5,0},{0,-.5}})check(multi.add(shifted(t[0],t[1],0)),"SR input rejected");int[] high=multi.finish();check(multi.superApplied()&&high.length==4*W*H,"SR diverse samples not reconstructed");System.out.println("PASS: SR phase diversity and no-upscale fallback; output "+multi.outputWidth()+" x "+multi.outputHeight());
+        for(Fusion.Mode mode:Fusion.Mode.values()){Fusion x=new Fusion(truth.clone(),W,H,mode);check(x.add(truth.clone()),"identical frame rejected: "+mode);check(x.finish().length==W*H,"output dimensions: "+mode);}
     }
     public static void main(String[] args){
         for(int y=0;y<H;y++)for(int x=0;x<W;x++)truth[y*W+x]=rgb(42+(int)(18*Math.sin(x*.12)+13*Math.cos(y*.13))+(x>155?35:0)+(y>140?18:0));
@@ -58,6 +80,7 @@ public class FusionTest {
         check(val(base[hi1])==255&&val(base[hi2])==255,"synthetic highlights not clipped");check(val(hdrOut[hi2])-val(hdrOut[hi1])>5,"HDR did not separate clipped highlights");check(hdr.bracketed()==2,"HDR bracketing count incorrect");
         Fusion ignored=new Fusion(base,W,H,Fusion.Mode.HDR);ignored.add(base.clone(),-1.5);check(ignored.bracketed()==0,"ignored compensation counted as distinct exposure");
         hdrSeamRegression();
+        advanced();
         System.out.printf("PASS: anti-rumore MSE %.2f -> %.2f; detail edge enhanced; HDR clipped highlights %d/%d -> %d/%d; ignored EV detected.%n",after,noiseMse,val(base[hi1]),val(base[hi2]),val(hdrOut[hi1]),val(hdrOut[hi2]));
         System.out.printf("PASS: MSE %.2f -> %.2f; %d frames; night lift, moving object and invalid size checks passed.%n",before,after,f.accepted());
     }
