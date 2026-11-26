@@ -10,19 +10,6 @@ Non è legata a un marchio o a un modello di smartphone: può essere utilizzata 
 
 > NightStack è attualmente in versione sperimentale. La qualità delle immagini e la disponibilità di alcune funzioni dipendono dalle capacità della fotocamera del dispositivo.
 
-## Download e installazione
-
-**[Scarica NightStack da GitHub](https://github.com/fparri/nightstack/releases)**
-
-Se l'APK non è ancora disponibile nella sezione Releases, è possibile scaricarlo dalla sezione [Actions](https://github.com/fparri/nightstack/actions), accedendo a GitHub e aprendo l'ultima compilazione completata con successo. Nella sezione Artifacts, selezionare l'archivio `NightStack-0.3.0-release-signed` ed estrarre il file `NightStack-0.3.0-release.apk`.
-
-1. Scarica il file APK release firmato.
-2. Aprilo sullo smartphone Android.
-3. Se richiesto, autorizza l'installazione di app da questa fonte nelle impostazioni di Android.
-4. Installa NightStack e concedi il permesso di utilizzare la fotocamera.
-
-Se hai già installato una precedente versione firmata con una chiave diversa (ad esempio una versione debug), potrebbe essere necessario disinstallarla prima di procedere. Salva prima le fotografie e tieni presente che le impostazioni dell'app verranno eliminate.
-
 ## Modalità fotografiche
 
 | Modalità | Descrizione | Quando utilizzarla |
