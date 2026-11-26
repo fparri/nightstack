@@ -2,7 +2,7 @@
 
 **Fotografia computazionale per Android. Più scatti, una sola fotografia.**
 
-Versione 0.8.0 · Android 10+ · Elaborazione offline
+Versione 0.10.0 · Android 10+ · Elaborazione offline
 
 NightStack è una fotocamera alternativa per Android, progettata per migliorare le fotografie attraverso la combinazione di più scatti della stessa scena. È particolarmente indicata per gli ambienti poco illuminati, le scene ad alto contrasto e le fotografie in cui si desiderano maggiore dettaglio o minore rumore digitale.
 
@@ -67,7 +67,7 @@ Le opzioni di autofocus, AWB, selezione dei fotogrammi e rotazione sono attive p
 
 La super-risoluzione è disponibile nella modalità Dettaglio sui dispositivi con memoria sufficiente. Utilizza fotogrammi con piccoli spostamenti reciproci per tentare di ricostruire un'immagine a risoluzione superiore. Se non ci sono abbastanza informazioni, l'app torna alla fusione ordinaria.
 
-Questa funzione usa un limite sorgente da 1 a 3 megapixel in base alla classe di memoria e al budget effettivo; può produrre fino a 12 megapixel se i campioni sono sufficienti. Non garantisce risultati migliori della normale modalità Dettaglio, che può utilizzare una risoluzione più elevata. Per l'uso quotidiano è consigliabile lasciarla disattivata.
+Il percorso RAM usa un limite sorgente da 1 a 3 MP. Il nuovo percorso cache 0.10.0 può ricostruire 2× per lato partendo dalla risoluzione nativa, con budget dedicato e tessere da 128 px. I test integrati SR sono a risoluzione ridotta: 12→48 MP non è ancora convalidato su Android. Non garantisce risultati migliori della normale modalità Dettaglio, che può utilizzare una risoluzione più elevata. Per l'uso quotidiano è consigliabile lasciarla disattivata.
 
 ## Dove vengono salvate le fotografie?
 
@@ -117,12 +117,12 @@ Per segnalare un problema o proporre un miglioramento, visita la sezione [Issues
 
 ---
 
-**NightStack 0.8.0** · Fotografia computazionale indipendente per Android.
+**NightStack 0.10.0** · Fotografia computazionale indipendente per Android.
 
 ## Risoluzione e confronto (0.6.0)
 
 - Tocca il pulsante MP nell’angolo superiore destro dell’anteprima: vengono elencate le dimensioni JPEG dichiarate da Camera1, con megapixel e larghezza × altezza.
-- **Automatica** privilegia una dimensione nativa fino a 12 MP compatibile con il motore scelto (o la più piccola disponibile se non ce ne sono); SR mantiene il proprio limite.
+- **Automatica** privilegia una dimensione nativa fino a 12 MP compatibile con il motore scelto (o la più piccola disponibile se non ce ne sono); SR mantiene un limite nel percorso RAM; cache può usare fino a 12 MP in automatico, secondo spazio e memoria.
 - **Manuale** memorizza la dimensione scelta e verifica il budget prima dello scatto. Non riduce silenziosamente la risoluzione: se il driver non la accetta, RAM e cache non sono sufficienti o il JPEG restituito ha dimensioni diverse, informa l’utente. Con SR attiva la scelta rappresenta la risoluzione sorgente, non quella finale; il limite SR rimane applicabile.
 - L’elaborazione full-resolution non è garantita su ogni dispositivo: anche la cache richiede una quantità minima di RAM e dipende dai limiti del driver.
 - Confronta la stessa area al 100% e prova una scena statica in luce scarsa. Il JPEG originale è già elaborato dal driver, non è RAW; la fusione non deve necessariamente produrre una differenza visibile in luce buona.
@@ -143,7 +143,7 @@ Per scattare a 12 MP: apri Impostazioni avanzate → Memoria e prestazioni, sele
 
 Il percorso cache salva i JPEG acquisiti, registra su anteprima comune, decodifica regioni native e fonde tessere con halo di 64 px. Scrive un raster ARGB temporaneo su disco, poi codifica JPEG baseline 4:4:4 a righe di 8 pixel, senza bitmap finale completa. La risoluzione non viene ridotta. La stima di spazio include margine prudenziale per JPEG e buffer; non è il consumo misurato. Il limite impostato si applica ai temporanei della sequenza e alla riserva stimata, non alla galleria finale. La cache si pulisce al termine, all'annullamento, in caso di errore e al successivo avvio del processo dopo una chiusura anomala.
 
-GPU e super-risoluzione rimangono disponibili solo nel motore RAM. HDR su cache usa una guida globale a risoluzione ridotta; il risultato non è necessariamente identico al motore RAM. Decodificatore Camera1, buffer nativi, EXIF Android e JPEG callback possono comunque richiedere RAM. Il percorso cache può essere più lento e consumare più batteria; non si promette supporto universale 24/48/108 MP.
+Nella 0.7.0 GPU e SR erano limitate al motore RAM; dalla 0.10.0 sono disponibili anche nuovi percorsi sperimentali su cache. HDR cache 0.10.0 usa una piramide RGB a piena risoluzione per tessera se le esposizioni effettive differiscono. Il risultato non è necessariamente identico al motore RAM. Decodificatore Camera1, buffer nativi, EXIF Android e JPEG callback possono comunque richiedere RAM. Il percorso cache può essere più lento e consumare più batteria; non si promette supporto universale 24/48/108 MP.
 
 Test opzionale: `NIGHTSTACK_LARGE_TEST=large bash tests/run.sh` verifica un burst sintetico 12 MP, 8 fotogrammi, JVM 128 MiB, inclusa generazione di un JPEG a dimensioni native. Non è un test Android.
 
@@ -169,3 +169,40 @@ Attivare **Esporta raffica e fasi di sviluppo (ZIP)** nelle impostazioni avanzat
 Per il primo confronto su una scena reale a 12 MP: Notte, 8 frame, Ibrido, 1 GiB (aumentare se necessario), GPU e SR disattivate, originale attivo, prima gli stessi slider 75/40/70 della 0.7.0, poi preset Equilibrato. Per il confronto controllato usare la stessa raffica esportata; due JPEG finali non permettono di separare gli effetti di fusione e sviluppo. Il nuovo algoritmo privilegia le texture e può lasciare più rumore residuo.
 
 Non sono stati introdotti Camera2, CameraX, librerie runtime, bilanciamento del bianco automatico post-scatto (non affidabile senza riferimento neutro), né un nuovo tone mapping HDR integrale. La curva notte globale rimane quella della 0.7.0; il microcontrasto è locale. APK e UI necessitano di verifica su dispositivo Android.
+
+
+## Advanced Registration & Fusion (0.9.0)
+
+Nuova registrazione locale con luminanza preallineata in cache, griglia a precisione 0,25 px, campionamento bicubico con limite anti-overshoot, pesi di confidenza e recupero selettivo dei dettagli dal riferimento solo quando corroborati dalla fusione. Il recupero di dettaglio e il contrasto locale sono conservativi, non generativi. Vedi [CHANGELOG.md](CHANGELOG.md) e [TEST_RESULTS.txt](TEST_RESULTS.txt).
+
+- In **Elaborazione avanzata → Memoria e prestazioni**, scegli qualità JPEG (96 predefinita) e, per prove comparate, abilita/disabilita **Cache raster decodificati (sperimentale)**. Questa opzione richiede circa 366 MiB aggiuntivi per 8 frame da 12 MP; usa il percorso regionale se il budget non basta. Non garantisce più velocità su tutti i telefoni. Usa Ibrido, 1–2 GiB di cache, 12 MP, GPU e SR disattivate per il confronto.
+- Abilita **Esporta raffica e fasi di sviluppo (ZIP)** e opzionalmente **Fasi benchmark in PNG senza perdita**. Le fasi 01/02/03 saranno PNG RGB al posto dei JPEG; 04 resta JPEG. Per valutare l'uso quotidiano disattiva il benchmark.
+- Il report separa i tempi e indica la qualità JPEG, il formato delle fasi, l'intensità spaziale effettiva, l'uso della cache raster e il coefficiente euristico di registrazione. Il tempo di sviluppo può includere la scrittura delle fasi; il tempo complessivo precede l'esportazione ZIP finale.
+
+### Rielaborazione desktop (JDK 17, nessuna libreria esterna)
+
+Su Windows, da CMD nella cartella del progetto:
+
+```cmd
+tools\replay.cmd "C:\foto\NightStack_BENCHMARK_x.zip" "C:\foto\risultato"
+```
+
+Su Linux/macOS:
+
+```bash
+bash tools/replay.sh /path/benchmark.zip /path/risultato
+```
+
+Argomenti opzionali dopo la cartella: dimensione tessera (multiplo di 128; consigliato 512), nitidezza, anti-rumore, qualità JPEG. Esempio: `tools\replay.cmd benchmark.zip risultato 512 55 40 96`. Il programma usa il riferimento e le esposizioni relative registrate nel JSON, decodifica i fotogrammi con il JDK e salva `final.jpg`, `result.txt` e `timings.txt`. È pensato per archivi NightStack autentici; non è un lettore JSON generico. Dalla 0.10.0 supporta anche SR cache, quando richiesto nel report; non implementa acquisizione Android. Può usare circa 1 GiB di heap desktop; non richiede la stessa memoria sul telefono. I risultati non sono necessariamente identici al decoder Android.
+
+## Native & Multiscale Engine (0.10.0)
+
+- La build Android richiede NDK 28.2.13676358 e CMake 3.22.1, installati dal workflow. Non sono dipendenze runtime esterne. Il codice C++/JNI è incluso e usa NEON per lo smoothing ARM64; Java resta il percorso di riserva. L'APK mantiene package e firma precedenti.
+- GPU sperimentale: in Ibrido/Disco, modalità non HDR, prova GLES 3.1 per l'accumulo temporale; la registrazione e lo sviluppo restano CPU. Ogni dispatch legge e verifica i risultati prima di aggiornare lo stato CPU. La diagnostica indica dispatch riusciti o fallback. GPU è disattivata di default.
+- Fusione multifrequenza: separa due bande di dettaglio; in Notte/Dettaglio su cache, l'opzione è disattivata di default perché le due raffiche reali non mostrano un vantaggio apprezzabile. Attivala soltanto per test A/B. I vecchi archivi senza il campo `multiBand` vengono rielaborati dal tool desktop con il nuovo percorso attivo per consentire prove; `JAVA_TOOL_OPTIONS=-Dnightstack.disableBands=true` lo disabilita. Gli archivi nuovi rispettano il campo.
+- HDR cache usa una fusione RGB multiscala ispirata a Mertens su quattro livelli, combinata con la fusione radiometrica e con guardia di movimento. Se il driver non varia realmente l'EV rimane la fusione a esposizione unica.
+- SR cache: seleziona Dettaglio, attiva SR, Ibrido, scegli la risoluzione sorgente nativa e almeno 8 fotogrammi. Per 12 MP usa un limite cache da 2 GiB o superiore se esporti PNG e attivi cache raster. Il budget aggiuntivo per la ricostruzione è 32 byte per pixel sorgente; output candidato 16 byte/pixel sorgente. Il sistema può salvare un JPEG da 48 MP nominali, ma solo se la diversità di fase e la copertura risultano sufficienti. Non è ancora stato convalidato a 48 MP su Android. Non usare SR per il primo test delle prestazioni.
+- La diagnostica riporta la percentuale di area in tessere con copertura SR sufficiente, non un punteggio di qualità. Quando la copertura scende sotto il 70% dell'area torna alla risoluzione nativa.
+- Test desktop: `NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=large bash tests/run.sh` (Linux, JDK 17+, g++). Per rielaborare con JNI: `NIGHTSTACK_NATIVE=1 bash tools/replay.sh benchmark.zip output`. Windows CMD continua a usare Java senza toolchain C++. `tools/verify_shader_mesa.py` è un test opzionale Linux con Python standard library e Mesa EGL installata; non è richiesto dall'app.
+
+I nuovi percorsi sono sperimentali: non è stato compilato l'APK in questo ambiente. Per il prossimo confronto su telefono usare prima Notte, 12 MP, 8 frame, Ibrido, 2 GiB cache, GPU/SR/multifrequenza disattivate; poi ripetere la stessa scena attivando solo GPU. HDR e SR vanno provati separatamente. Non confrontare la durata con export benchmark attivo con quella di scatti senza export.
