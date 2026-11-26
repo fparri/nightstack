@@ -2,7 +2,15 @@
 
 Fotocamera notturna sperimentale per Android, pensata per Samsung Galaxy A33 5G / Project Infinity X e altri dispositivi con accesso Camera1 funzionante. Non è un porting di Samsung Camera o GCam.
 
-**Versione 0.2.0 · Java nativo · Android 10–16 (API min 29, target 36) · nessuna dipendenza runtime.**
+**Versione 0.2.1 · Java nativo · Android 10–16 (API min 29, target 36) · nessuna dipendenza runtime.**
+
+## Correzione 0.2.1 — artefatti HDR a blocchi
+
+- Eliminato lo scarto netto dei blocchi 32 × 32 nella sola modalità HDR. La fusione usa pesi graduali per saturazione, luminosità e coerenza cromatica; una piccola finestra spaziale attenua le discontinuità. Le zone con pochi campioni affidabili si fondono gradualmente con il riferimento.
+- Stima EV ripetuta dopo l'allineamento; rigetto di variazioni di segno contrario a quello richiesto; viene conteggiata la variazione effettivamente stimata anche per gli scatti richiesti a EV 0.
+- Test sintetico aggiuntivo: salto artificiale massimo sui confini dei blocchi da 13 a 1 livelli su 255. Non è una misura delle foto reali. Gli altri test sintetici continuano a passare.
+- Workflow già corretto per sdkmanager. Nessun cambiamento alle altre quattro modalità, all'interfaccia o alle dipendenze. APK e verifica su dispositivo da eseguire.
+- Aggiornamento: sostituire `Fusion.java`, `MainActivity.java`, `app/build.gradle`, `tests/FusionTest.java` e `README.md` nel repository esistente, oppure sovrascrivere l'albero con questo ZIP. Se la firma debug cambia, potrebbe essere necessario disinstallare prima la versione precedente.
 
 ## Compila l'APK con GitHub (anche da Windows)
 
@@ -13,7 +21,7 @@ Fotocamera notturna sperimentale per Android, pensata per Samsung Galaxy A33 5G 
    ```cmd
    git init
    git add .
-   git commit -m "NightStack 0.2.0"
+   git commit -m "NightStack 0.2.1"
    git branch -M main
    git remote add origin https://github.com/TUO_USERNAME/NightStack.git
    git push -u origin main
@@ -52,7 +60,7 @@ Gradle e AGP sono strumenti di compilazione, non librerie integrate nell'app. No
 1. `android.hardware.Camera` (Camera1), fotocamera posteriore principale esposta dalla ROM, JPEG consecutivi, preview riavviata fra gli scatti. AE/AWB lock ove supportati, flash disattivato ove consentito, orientamento del JPEG e lettura EXIF con SDK di sistema.
 2. Ridimensionamento solo per contenere la memoria: massimo 6 MP di output, 3 MP su dispositivi con heap dichiarato inferiore a 192 MB; in Dettaglio fino a 8/10 MP secondo heap e sorgente. La risoluzione può essere inferiore secondo driver e decodifica.
 3. Allineamento traslazionale a due scale con ricerca di offset e punteggio basato su luminanza/gradienti. Gli scatti troppo diversi vengono scartati.
-4. Esclusione locale di blocchi/pixel incompatibili con il primo fotogramma; accumulo RGB lineare a 12 bit, media dei campioni accettati; elaborazione incrementale, senza memorizzare l'intera raffica.
+4. Nelle modalità non HDR, esclusione locale di blocchi/pixel incompatibili con il primo fotogramma; in HDR, pesi continui per pixel con smussamento locale della confidenza, senza scarto di blocchi da 32 × 32; accumulo RGB lineare a 12 bit, media dei campioni accettati; elaborazione incrementale, senza memorizzare l'intera raffica.
 5. Curva tonale adattiva in modalità Notte; compressione JPEG qualità 96. Nessun RAW, Camera2, modello AI, dati di posizione o rete. HDR+ usa compensazione Camera1 e JPEG con risposta radiometrica approssimata; i JPEG finali sono SDR, non Ultra HDR.
 
 ## Limiti reali (da verificare sul Galaxy A33 5G)
@@ -67,7 +75,7 @@ Gradle e AGP sono strumenti di compilazione, non librerie integrate nell'app. No
 
 ## Verifica effettuata e test sul dispositivo
 
-Il motore Java è stato compilato ed eseguito con `bash tests/run.sh` su JVM desktop. Il test sintetico a otto fotogrammi con rumore e traslazioni ha dato MSE 81,00 → 11,11; passano anche il recupero ombre, l'esclusione di un oggetto in movimento, il controllo delle dimensioni e la fedeltà del singolo frame. In 0.2.0 passano inoltre i test sintetici anti-rumore (MSE 11,11 → 3,87 rispetto alla fusione naturale), nitidezza adattiva, recupero di due zone sature (255/255 → 203/225) e riconoscimento di compensazione EV ignorata. Non sono test fotografici reali e non garantiscono lo stesso miglioramento sul telefono.
+Il motore Java è stato compilato ed eseguito con `bash tests/run.sh` su JVM desktop. Il test sintetico a otto fotogrammi con rumore e traslazioni ha dato MSE 81,00 → 11,11; passano anche il recupero ombre, l'esclusione di un oggetto in movimento, il controllo delle dimensioni e la fedeltà del singolo frame. In 0.2.1 passano inoltre i test sintetici anti-rumore (MSE 11,11 → 3,87 rispetto alla fusione naturale), nitidezza adattiva, recupero di due zone sature (255/255 → 203/225) e riconoscimento di compensazione EV ignorata. Non sono test fotografici reali e non garantiscono lo stesso miglioramento sul telefono.
 
 L'ambiente in cui è stato prodotto questo sorgente non dispone di Android SDK/Gradle: l'APK e la UI non sono stati compilati/eseguiti né verificati su A33. GitHub Actions è predisposto per effettuare la compilazione e lint, non è stato eseguito da qui.
 

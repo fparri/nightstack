@@ -17,6 +17,21 @@ public class FusionTest {
     static double mse(int[] a){double e=0;int n=0;for(int y=30;y<H-30;y++)for(int x=30;x<W-30;x++){int d=val(a[y*W+x])-val(truth[y*W+x]);e+=d*d;n++;}return e/n;}
     static void check(boolean ok,String msg){if(!ok)throw new AssertionError(msg);}
     static int[] exposed(double ev){int[] a=new int[W*H];for(int y=0;y<H;y++)for(int x=0;x<W;x++){double v=x>260?2.0:x>210?1.25:0.18+0.07*Math.sin(x*.1)+0.045*Math.cos(y*.13);v=Math.min(1,v*Math.pow(2,ev));a[y*W+x]=rgb((int)Math.round(255*(v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055)));}return a;}
+    // Simulate JPEG local tone changes on a smooth patch. A hard block mask
+    // introduces artificial seams at multiples of 32, although the inputs are smooth.
+    static void hdrSeamRegression(){
+        int[] a=new int[W*H],b=new int[W*H];
+        for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+            boolean patch=x>=64&&x<224&&y>=64&&y<160;
+            int v=patch?100:95+(int)(24*Math.sin(x*.14)+21*Math.cos(y*.11)+12*Math.sin((x+y)*.17));
+            a[y*W+x]=rgb(v);b[y*W+x]=rgb(v+(patch?10+(x-64)/4:0));
+        }
+        Fusion f=new Fusion(a,W,H,Fusion.Mode.HDR);check(f.add(b,0),"HDR seam frame rejected");
+        int[] out=f.finish();int seam=0;
+        for(int x=96;x<=192;x+=32)for(int y=80;y<144;y++)seam=Math.max(seam,Math.abs(val(out[y*W+x])-val(out[y*W+x-1])));
+        System.out.println("HDR maximum artificial tile-boundary jump: "+seam);
+        check(seam<=4,"HDR artificial block boundary: "+seam);
+    }
     public static void main(String[] args){
         for(int y=0;y<H;y++)for(int x=0;x<W;x++)truth[y*W+x]=rgb(42+(int)(18*Math.sin(x*.12)+13*Math.cos(y*.13))+(x>155?35:0)+(y>140?18:0));
         int[] first=frame(0,0,1,9,false); Fusion f=new Fusion(first,W,H);
@@ -42,6 +57,7 @@ public class FusionTest {
         int hi1=100*W+230,hi2=100*W+280;
         check(val(base[hi1])==255&&val(base[hi2])==255,"synthetic highlights not clipped");check(val(hdrOut[hi2])-val(hdrOut[hi1])>5,"HDR did not separate clipped highlights");check(hdr.bracketed()==2,"HDR bracketing count incorrect");
         Fusion ignored=new Fusion(base,W,H,Fusion.Mode.HDR);ignored.add(base.clone(),-1.5);check(ignored.bracketed()==0,"ignored compensation counted as distinct exposure");
+        hdrSeamRegression();
         System.out.printf("PASS: anti-rumore MSE %.2f -> %.2f; detail edge enhanced; HDR clipped highlights %d/%d -> %d/%d; ignored EV detected.%n",after,noiseMse,val(base[hi1]),val(base[hi2]),val(hdrOut[hi1]),val(hdrOut[hi2]));
         System.out.printf("PASS: MSE %.2f -> %.2f; %d frames; night lift, moving object and invalid size checks passed.%n",before,after,f.accepted());
     }

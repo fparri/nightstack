@@ -15,7 +15,25 @@ public final class Fusion {
     static {for(int i=0;i<4096;i++){double v=i/4095.0;SRGB[i]=(int)Math.round(255*(v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055));}}
     private static int clamp(int v,int low,int high){return Math.max(low,Math.min(high,v));}
     private static int maxChannel(int p){return Math.max((p>>16)&255,Math.max((p>>8)&255,p&255));}
-    private static int hdrWeight(int p){int v=maxChannel(p),l=lum(p);return v>=250||l<5?0:l<22||v>235?1:l<45||v>215?2:4;}
+    // Smooth reliability curves: avoid hard thresholds on JPEG saturation and shadows.
+    private static final int HDR_MAX_WEIGHT=15;
+    private static final int[] HDR_LIGHT=new int[256], HDR_DARK=new int[256], HDR_MATCH=new int[256];
+    private static double ramp(double v,double lo,double hi){double t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));return t*t*(3-2*t);}
+    static {for(int i=0;i<256;i++){
+        HDR_LIGHT[i]=(int)Math.round(255*(1-ramp(i,212,251)));
+        HDR_DARK[i]=(int)Math.round(255*ramp(i,3,24));
+        HDR_MATCH[i]=(int)Math.round(255*(1-ramp(i,10,58)));
+    }}
+    private static int hdrQuality(int p){return (HDR_LIGHT[maxChannel(p)]*HDR_DARK[lum(p)]+127)/255;}
+    private static int hdrWeight(int p){return (HDR_MAX_WEIGHT*hdrQuality(p)+127)/255;}
+    // Compare all color channels after exposure normalization. A clipped reference is
+    // a lower bound rather than an exact measurement of the original radiance.
+    private static int hdrResidual(int q,int p,int[] lut){
+        int dr=Math.abs(((q>>16)&255)-lut[(p>>16)&255]);
+        int dg=Math.abs(((q>>8)&255)-lut[(p>>8)&255]);
+        int db=Math.abs((q&255)-lut[p&255]);
+        return Math.max(Math.abs(lum(q)-normalizedLum(p,lut)),(Math.max(dr,Math.max(dg,db))*3+2)/4);
+    }
     public int bracketed(){return bracketed;}
     public Fusion(int[] first,int w,int h){this(first,w,h,Mode.NATURAL);}
 
@@ -56,10 +74,10 @@ public final class Fusion {
     private static int normalizedLum(int p,int[] lut){return lut==null?lum(p):(77*lut[(p>>16)&255]+150*lut[(p>>8)&255]+29*lut[p&255])>>8;}
     private static int[] normalization(double ev){int[] lut=new int[256];double f=Math.pow(2,-ev);for(int i=0;i<256;i++)lut[i]=SRGB[clamp((int)Math.round(LINEAR[i]*f),0,4095)];return lut;}
     // JPEG tone curves are unknown: estimate effective EV from midtones, rather than blindly trusting the driver.
-    private double estimateEv(int[] frame,double requested){
+    private double estimateEv(int[] frame,int dx,int dy){
         int[] hist=new int[161];int count=0;
         for(int y=8;y<h-8;y+=Math.max(4,h/100))for(int x=8;x<w-8;x+=Math.max(4,w/100)){
-            int a=lum(ref[y*w+x]),b=lum(frame[y*w+x]);if(a<28||a>225||b<28||b>225)continue;
+            if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;int q=ref[y*w+x],p=frame[(y+dy)*w+x+dx];int a=lum(q),b=lum(p);if(a<28||a>225||b<28||b>225||maxChannel(q)>240||maxChannel(p)>240)continue;
             double ev=Math.log(LINEAR[b]/(double)LINEAR[a])/Math.log(2);int k=clamp((int)Math.round(ev*20)+80,0,160);hist[k]++;count++;
         }
         if(count<40)return 0; /* insufficient midtone evidence */ int sum=0,k=0;while(k<160&&(sum+=hist[k])<(count+1)/2)k++;
@@ -68,8 +86,8 @@ public final class Fusion {
     public boolean add(int[] frame){return add(frame,0);}
     public boolean add(int[] frame,double requestedEv){
         if(frame.length!=ref.length||accepted>=16)return false;
-        double ev=mode==Mode.HDR&&Math.abs(requestedEv)>=.1?estimateEv(frame,requestedEv):0;
-        int[] lut=mode==Mode.HDR?normalization(ev):null;double exposureScale=Math.pow(2,-ev)/4;
+        double ev=mode==Mode.HDR?estimateEv(frame,0,0):0;
+        int[] lut=mode==Mode.HDR?normalization(ev):null;
         int[] t=thumbnail(frame,lut); int range=Math.min(12,Math.min(tw,th)/6); int margin=range+2;
         int bx=0,by=0;double best=score(t,0,0,margin);
         for(int y=-range;y<=range;y++)for(int x=-range;x<=range;x++){
@@ -87,6 +105,14 @@ public final class Fusion {
             }if(s==1)break;
         }
         if(!Double.isFinite(fine)||fine>35)return false;
+        if(mode==Mode.HDR){
+            // Re-estimate using corresponding pixels after alignment. Reject reversed
+            // exposure responses rather than mixing frames of uncertain provenance.
+            ev=estimateEv(frame,fx,fy);
+            if(Math.abs(requestedEv)>=.25&&Math.abs(ev)>=.35&&requestedEv*ev<0)return false;
+            lut=normalization(ev);
+            return addHdr(frame,fx,fy,ev,lut);
+        }
         // Reject moving blocks; then reject individual extreme differences to suppress ghosts.
         int block=32, added=0;
         for(int y0=0;y0<h;y0+=block)for(int x0=0;x0<w;x0+=block){
@@ -95,31 +121,58 @@ public final class Fusion {
             if(xs>=xe||ys>=ye)continue;
             int diff=0,count=0;
             for(int y=ys;y<ye;y+=4)for(int x=xs;x<xe;x+=4){int q=ref[y*w+x],p=frame[(y+fy)*w+x+fx];
-                if(mode==Mode.HDR&&(maxChannel(q)>=250||maxChannel(p)>=250||lum(q)<8||lum(p)<8))continue;
                 diff+=Math.abs(lum(q)-normalizedLum(p,lut));count++;}
-            if((count==0&&mode!=Mode.HDR)||diff>count*25)continue;
+            if(count==0||diff>count*25)continue;
             for(int y=ys;y<ye;y++)for(int x=xs;x<xe;x++){
                 int i=y*w+x,p=frame[(y+fy)*w+x+fx],q=ref[i];
                 int pr=(p>>16)&255,pg=(p>>8)&255,pb=p&255;
-                if(mode==Mode.HDR){
-                    int weight=hdrWeight(p);if(weight==0)continue;
-                    boolean refClipped=maxChannel(q)>=250||lum(q)<8;
-                    if(!refClipped&&(Math.abs(normalizedLum(p,lut)-lum(q))>40||Math.abs(lut[pr]-((q>>16)&255))>65||Math.abs(lut[pg]-((q>>8)&255))>65||Math.abs(lut[pb]-(q&255))>65))continue;
-                    // Clipped reference: only use an exposure which can restore the missing signal.
-                    if(maxChannel(q)>=250&&ev>=-.18)continue;
-                    if(lum(q)<8&&ev<=.18)continue;
-                    int old=n[i]&255,total=old+weight;
-                    r[i]=(short)(((r[i]&65535)*old+clamp((int)Math.round(LINEAR[pr]*exposureScale),0,4095)*weight+total/2)/total);
-                    g[i]=(short)(((g[i]&65535)*old+clamp((int)Math.round(LINEAR[pg]*exposureScale),0,4095)*weight+total/2)/total);
-                    b[i]=(short)(((b[i]&65535)*old+clamp((int)Math.round(LINEAR[pb]*exposureScale),0,4095)*weight+total/2)/total);
-                    n[i]=(byte)total;added++;continue;
-                }
                 if(Math.abs(lum(p)-lum(q))>42||Math.abs(pr-((q>>16)&255))>65||Math.abs(pg-((q>>8)&255))>65||Math.abs(pb-(q&255))>65)continue;
                 r[i]=(short)((r[i]&65535)+LINEAR[pr]);g[i]=(short)((g[i]&65535)+LINEAR[pg]);b[i]=(short)((b[i]&65535)+LINEAR[pb]);n[i]++;added++;
             }
         }
         // Even partial coverage is useful; count a frame only if it contributed pixels.
-        if(added==0)return false;accepted++;if(mode==Mode.HDR&&Math.abs(ev)>=.25&&Math.abs(requestedEv)>=.1)bracketed++;return true;
+        if(added==0)return false;accepted++;return true;
+    }
+    /** HDR uses no block rejection. Pixel confidence is spatially smoothed with a
+     * small cross stencil, then multiplied by a per-pixel photometric confidence.
+     * This avoids discontinuous 32x32 tile decisions and keeps motion conservative.
+     * All weights are <=15; at most 16 accepted frames => byte sum <=240. */
+    private boolean addHdr(int[] frame,int dx,int dy,double ev,int[] lut){
+        final double scale=Math.pow(2,-ev)/4.0;
+        int[] radiance=new int[256];for(int i=0;i<256;i++)radiance[i]=clamp((int)Math.round(LINEAR[i]*scale),0,4095);
+        int xs=Math.max(0,-dx),xe=Math.min(w,w-dx),ys=Math.max(0,-dy),ye=Math.min(h,h-dy);
+        if(xs>=xe||ys>=ye)return false;
+        int added=0,off=dy*w+dx;
+        // Three rolling rows hold residuals; no extra full-resolution buffer.
+        int[] prev=new int[w],cur=new int[w],next=new int[w];
+        residualRow(frame,lut,off,ys,xs,xe,cur);
+        System.arraycopy(cur,0,prev,0,w);
+        residualRow(frame,lut,off,Math.min(ys+1,ye-1),xs,xe,next);
+        for(int y=ys;y<ye;y++){
+            for(int x=xs;x<xe;x++){
+                int i=y*w+x,p=frame[i+off],q=ref[i];
+                int quality=hdrQuality(p);if(quality==0)continue;
+                // A clipped reference provides limited motion evidence. Never use a
+                // brighter exposure to recover highlights or a darker one for blacks.
+                // The transition is continuous, not a thresholded mask.
+                int local=(cur[x]*4+prev[x]+next[x]+cur[Math.max(xs,x-1)]+cur[Math.min(xe-1,x+1)]+4)/8;
+                int match=(HDR_MATCH[cur[x]]*HDR_MATCH[local]+127)/255;
+                if(ev>=-.18)quality=(quality*HDR_LIGHT[maxChannel(q)]+127)/255;
+                if(ev<=.18)quality=(quality*HDR_DARK[lum(q)]+127)/255;
+                int weight=(HDR_MAX_WEIGHT*quality*match+32512)/65025;
+                if(weight==0)continue;
+                int old=n[i]&255,total=old+weight;
+                r[i]=(short)(((r[i]&65535)*old+radiance[(p>>16)&255]*weight+total/2)/total);
+                g[i]=(short)(((g[i]&65535)*old+radiance[(p>>8)&255]*weight+total/2)/total);
+                b[i]=(short)(((b[i]&65535)*old+radiance[p&255]*weight+total/2)/total);
+                n[i]=(byte)total;added++;
+            }
+            if(y+1<ye){int[] tmp=prev;prev=cur;cur=next;next=tmp;residualRow(frame,lut,off,Math.min(y+2,ye-1),xs,xe,next);}
+        }
+        if(added==0)return false;accepted++;if(Math.abs(ev)>=.25)bracketed++;return true;
+    }
+    private void residualRow(int[] frame,int[] lut,int off,int y,int xs,int xe,int[] row){
+        for(int x=xs;x<xe;x++){int i=y*w+x;row[x]=hdrResidual(ref[i],frame[i+off],lut);}
     }
     public int[] finish(){
         if(mode==Mode.HDR)return finishHdr();
@@ -132,8 +185,14 @@ public final class Fusion {
         // Soft shoulder: linear radiance above reference white is compressed rather than clipped.
         for(int i=0;i<4096;i++){double x=4.0*i/4095;double v=bracketed==0?Math.min(1,x): x*(1+x/16)/(1+x);tone[i]=SRGB[clamp((int)Math.round(v*4095),0,4095)];}
         for(int i=0;i<out.length;i++){
-            if((n[i]&255)==0){int q=ref[i];out[i]=0xff000000|(tone[LINEAR[(q>>16)&255]/4]<<16)|(tone[LINEAR[(q>>8)&255]/4]<<8)|tone[LINEAR[q&255]/4];}
-            else out[i]=0xff000000|(tone[r[i]&65535]<<16)|(tone[g[i]&65535]<<8)|tone[b[i]&65535];
+            int q=ref[i],weight=n[i]&255;
+            // Feather very low-confidence recovery into the reference, instead of
+            // abruptly switching from a recovered pixel to an unprocessed pixel.
+            int coverage=Math.min(8,weight);
+            int rr=((r[i]&65535)*coverage+LINEAR[(q>>16)&255]/4*(8-coverage)+4)/8;
+            int gg=((g[i]&65535)*coverage+LINEAR[(q>>8)&255]/4*(8-coverage)+4)/8;
+            int bb=((b[i]&65535)*coverage+LINEAR[q&255]/4*(8-coverage)+4)/8;
+            out[i]=0xff000000|(tone[rr]<<16)|(tone[gg]<<8)|tone[bb];
         }return out;
     }
     // Three row buffers avoid a second full-size image. Sharpen only luminance, or smooth
