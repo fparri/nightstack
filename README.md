@@ -2,7 +2,7 @@
 
 **Fotografia computazionale per Android. Più scatti, una sola fotografia.**
 
-Versione 0.3.0 · Android 10+ · Elaborazione offline
+Versione 0.5.0 · Android 10+ · Elaborazione offline
 
 NightStack è una fotocamera alternativa per Android, progettata per migliorare le fotografie attraverso la combinazione di più scatti della stessa scena. È particolarmente indicata per gli ambienti poco illuminati, le scene ad alto contrasto e le fotografie in cui si desiderano maggiore dettaglio o minore rumore digitale.
 
@@ -25,7 +25,7 @@ Non è legata a un marchio o a un modello di smartphone: può essere utilizzata 
 1. Apri NightStack e inquadra il soggetto con la fotocamera posteriore.
 2. Scegli la modalità fotografica.
 3. Seleziona il numero di fotogrammi da acquisire.
-4. Se necessario, tocca l'anteprima per mettere a fuoco al centro.
+4. Se necessario, tocca il punto desiderato nell'anteprima (se supportato dal driver).
 5. Premi **Scatta** e mantieni il telefono il più fermo possibile durante l'acquisizione.
 6. Attendi il messaggio **Foto salvata**. Premi **Ultima foto** per visualizzare il risultato.
 
@@ -48,7 +48,7 @@ Premi l'icona dell'ingranaggio (⚙) per accedere ai controlli di elaborazione. 
 | Impostazione | Funzione | Predefinito |
 | --- | --- | ---: |
 | Nitidezza | Regola la definizione dei dettagli. | 35% |
-| Filtro anti-rumore | Riduce il rumore residuo nella modalità Anti-rumore. | 50% |
+| Filtro anti-rumore | Riduce il rumore residuo nelle modalità Notte e Anti-rumore (più leggero in Notte). | 50% |
 | Intensità HDR | Regola l'intensità dell'elaborazione HDR. | 65% |
 | Correzione movimento | Regola quanto selettivamente vengono combinati i fotogrammi in presenza di differenze tra gli scatti. | 70% |
 
@@ -61,13 +61,13 @@ Sono inoltre disponibili le seguenti opzioni:
 - **Conserva il JPEG originale di riferimento** – salva anche il fotogramma di riferimento prima dell'elaborazione NightStack.
 - **Super-risoluzione 2× (Dettaglio, sperimentale)** – tenta di ricostruire dettagli utilizzando i piccoli spostamenti tra gli scatti.
 
-Le prime quattro opzioni sono attive per impostazione predefinita; le ultime due sono disattivate. Premi **Salva** per applicare le modifiche. Per tornare ai valori iniziali, premi **Ripristina** e poi **Salva**.
+Le opzioni di autofocus, AWB, selezione dei fotogrammi e rotazione sono attive per impostazione predefinita. Il salvataggio originale, SR e GPU sono disattivati. Premi **Salva** per applicare le modifiche. Per tornare ai valori iniziali, premi **Ripristina** e poi **Salva**.
 
 ### Super-risoluzione sperimentale
 
 La super-risoluzione è disponibile nella modalità Dettaglio sui dispositivi con memoria sufficiente. Utilizza fotogrammi con piccoli spostamenti reciproci per tentare di ricostruire un'immagine a risoluzione superiore. Se non ci sono abbastanza informazioni, l'app torna alla fusione ordinaria.
 
-Questa funzione lavora attualmente con immagini sorgente di circa 1 megapixel e può produrre immagini fino a circa 4 megapixel. Non garantisce risultati migliori della normale modalità Dettaglio, che può utilizzare una risoluzione più elevata. Per l'uso quotidiano è consigliabile lasciarla disattivata.
+Questa funzione usa un limite sorgente da 1 a 3 megapixel in base alla classe di memoria e al budget effettivo; può produrre fino a 12 megapixel se i campioni sono sufficienti. Non garantisce risultati migliori della normale modalità Dettaglio, che può utilizzare una risoluzione più elevata. Per l'uso quotidiano è consigliabile lasciarla disattivata.
 
 ## Dove vengono salvate le fotografie?
 
@@ -77,7 +77,7 @@ Le immagini sono salvate in formato JPEG nella cartella:
 
 Sono accessibili dalla galleria fotografica o dal gestore file dello smartphone. Il JPEG elaborato viene salvato con qualità 96/100.
 
-Per confrontare il risultato con la fotografia di partenza, attiva **Conserva il JPEG originale di riferimento** prima dello scatto. NightStack salverà due immagini, quella elaborata e quella originale (riconoscibile dal nome `NightStack_ORIGINAL_...jpg`). Il pulsante **Ultima foto** permette di scegliere quale visualizzare.
+Per confrontare il risultato con la fotografia di partenza, attiva **Conserva il JPEG originale di riferimento** prima dello scatto. NightStack salverà due immagini, quella elaborata e quella originale (riconoscibile dal nome `NightStack_ORIGINAL_...jpg`). Il pulsante **Ultima foto** permette di scegliere quale visualizzare oppure usare il confronto interattivo con cursore.
 
 L'originale è il JPEG fornito dalla fotocamera del telefono, senza l'elaborazione aggiuntiva di NightStack; non è un file RAW.
 
@@ -100,7 +100,7 @@ Per le scene molto buie, appoggia il telefono su una superficie stabile o utiliz
 - Android 10 o successivo, con fotocamera posteriore accessibile tramite Camera1.
 - Compatibile potenzialmente con smartphone di diversi produttori, sia con ROM originali sia con custom ROM; non è garantito il funzionamento su ogni dispositivo.
 - Non richiede root, servizi proprietari del produttore, RAW o supporto avanzato alle Camera2 API.
-- La risoluzione dipende dalla fotocamera e dalla memoria disponibile. L'elaborazione ordinaria arriva indicativamente fino a 6 MP, mentre Dettaglio può arrivare fino a 10 MP.
+- La risoluzione dipende dalla fotocamera e dalla memoria disponibile. Un budget conservativo viene ricalcolato prima di ogni sequenza. L'elaborazione ordinaria arriva indicativamente fino a 6 MP, mentre Dettaglio può arrivare fino a 10 MP.
 - L'HDR con esposizioni differenziate dipende dal supporto del dispositivo. Se le esposizioni non sono effettivamente distinte, il risultato può essere una fusione a esposizione singola; controlla il messaggio mostrato dopo il salvataggio.
 - Non tutte le fotocamere o lenti dello smartphone sono necessariamente accessibili. La versione attuale utilizza la fotocamera posteriore.
 - Le immagini sono JPEG SDR. HDR+ è il nome della modalità di NightStack, non la tecnologia proprietaria Google HDR+ né il formato Ultra HDR.
@@ -117,4 +117,14 @@ Per segnalare un problema o proporre un miglioramento, visita la sezione [Issues
 
 ---
 
-**NightStack 0.3.0** · Fotografia computazionale indipendente per Android.
+**NightStack 0.5.0** · Fotografia computazionale indipendente per Android.
+
+## Motore 0.5.0
+
+Vedi [CHANGELOG.md](CHANGELOG.md) per modifiche, limiti e piano di collaudo. Camera1 esclusiva, nessuna libreria esterna a runtime. Test JVM: `bash tests/run.sh` (Java 17). Per una prova su una propria foto JPEG: `bash tests/run.sh /percorso/foto.jpg`; viene aggiunto rumore simulato, non è un test di cattura.
+
+### Sviluppo GPU opzionale
+Nelle impostazioni avanzate, abilita Accelerazione GPU sviluppo (sperimentale). OpenGL ES 3 elabora denoise e nitidezza finale in tessere con margine; un controllo del driver e della memoria precede l'elaborazione. Se il backend segnala un errore, viene usato il filtro CPU. La fusione temporale resta CPU. GPU e CPU usano filtri simili, ma non identici; non è dimostrato che la GPU sia più veloce o qualitativamente equivalente. La modalità Naturale non applica il filtro.
+
+### Interfaccia
+Views Android native con stile ispirato a Material 3: controlli da almeno 48 dp, layout a due colonne per finestre ampie, impostazioni e pannello dei controlli scorrevoli, insets per barre di sistema, feedback aptico e indicazione visiva del fuoco. Icona adattiva con variante monocromatica. Nessuna dipendenza Material/Compose. Verificare su schermi reali, TalkBack, dimensioni carattere grandi e rotazione su tablet.

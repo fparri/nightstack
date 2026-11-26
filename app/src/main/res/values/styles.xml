@@ -6,7 +6,7 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">#101418</item>
-        <item name="android:colorAccent">#C6E7FF</item>
+        <item name="android:colorAccent">#B9DFFF</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
     <string name="app_name">NightStack</string>

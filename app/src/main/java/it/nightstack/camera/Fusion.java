@@ -20,6 +20,13 @@ public final class Fusion {
     }
     private final Options options;
     private final double refSharp;
+    private final NoiseMap noiseMap;
+    private final DirectionMap directions;
+    private LocalAlignment localAlignment;
+    private final ExposureGuide exposureGuide;
+    private java.util.function.BooleanSupplier cancelled=()->false;
+    public void setCancellation(java.util.function.BooleanSupplier c){cancelled=c;}
+    private void checkCancelled(){if(cancelled.getAsBoolean())throw new java.util.concurrent.CancellationException();}
     public static int bestIndex(double[] scores,double[] ev,boolean baselineOnly){
         if(scores.length==0||scores.length!=ev.length)throw new IllegalArgumentException("Empty or incompatible scores");
         int best=0;for(int i=1;i<scores.length;i++)if((!baselineOnly||Math.abs(ev[i])<=.2)&&(baselineOnly&&Math.abs(ev[best])>.2||scores[i]>scores[best]))best=i;return best;
@@ -71,12 +78,14 @@ public final class Fusion {
     public Fusion(int[] first,int w,int h,Mode mode) {this(first,w,h,mode,Options.defaults());}
     public Fusion(int[] first,int w,int h,Mode mode,Options options) {
         if(w<32||h<32||first.length!=w*h) throw new IllegalArgumentException("Dimensioni non valide");
-        this.w=w; this.h=h; ref=first;this.mode=mode;this.options=options;refSharp=sharpness(first,w,h);
+        this.w=w; this.h=h; ref=first;this.mode=mode;this.options=options;refSharp=sharpness(first,w,h);noiseMap=new NoiseMap(first,w,h);directions=new DirectionMap(first,w,h);
         step=Math.max(1,(Math.max(w,h)+191)/192); tw=w/step; th=h/step;
         thumb=thumbnail(first); int size=w*h;
         r=new short[size]; g=new short[size]; b=new short[size]; n=new byte[size];
         for(int i=0;i<size;i++){int p=ref[i];r[i]=(short)LINEAR[(p>>16)&255];g[i]=(short)LINEAR[(p>>8)&255];b[i]=(short)LINEAR[p&255];n[i]=15;if(mode==Mode.HDR){r[i]=(short)((r[i]&65535)/4);g[i]=(short)((g[i]&65535)/4);b[i]=(short)((b[i]&65535)/4);n[i]=(byte)hdrWeight(p);}}
-        if(mode==Mode.DETAIL&&options.superResolution&&(long)w*h<=1100000){drizzle=new Drizzle(w,h);drizzle.add(first,new Transform(0,0,0),first,options.ghost);}
+        exposureGuide=mode==Mode.HDR?new ExposureGuide(w,h):null;
+        if(exposureGuide!=null)exposureGuide.add((x,y)->ref[y*w+x],(x,y)->ref[y*w+x],null,this::checkCancelled);
+        if(mode==Mode.DETAIL&&options.superResolution&&(long)w*h<=3000000){drizzle=new Drizzle(w,h);drizzle.add(first,new Transform(0,0,0),first,options.ghost);}
     }
     public int width(){return w;} public int height(){return h;} public int accepted(){return accepted;}
     private static int lum(int p){return (77*((p>>16)&255)+150*((p>>8)&255)+29*(p&255))>>8;}
@@ -118,14 +127,15 @@ public final class Fusion {
     }
     public boolean add(int[] frame){return add(frame,0);}
     public boolean add(int[] frame,double requestedEv){
+        checkCancelled();localAlignment=null;
         if(frame.length!=ref.length||accepted>=16)return false;
         double ev=mode==Mode.HDR?estimateEv(frame,0,0):0;
         int[] lut=mode==Mode.HDR?normalization(ev):null;
         int[] t=thumbnail(frame,lut); int range=Math.min(12,Math.min(tw,th)/6); int margin=range+2;
         int bx=0,by=0;double best=score(t,0,0,margin);
-        for(int y=-range;y<=range;y++)for(int x=-range;x<=range;x++){
+        for(int y=-range;y<=range;y++){checkCancelled();for(int x=-range;x<=range;x++){
             double s=score(t,x,y,margin)+0.008*(Math.abs(x)+Math.abs(y)); if(s<best){best=s;bx=x;by=y;}
-        }
+        }}
         if(!Double.isFinite(best)||best>48)return false;
         int dx=bx*step,dy=by*step, fx=dx,fy=dy;
         int m=(range+2)*step; double fine=fineScore(frame,dx,dy,m,lut);
@@ -147,8 +157,12 @@ public final class Fusion {
             ev=estimateEv(frame,(int)Math.round(tr.dx),(int)Math.round(tr.dy));
             if(Math.abs(requestedEv)>=.25&&Math.abs(ev)>=.35&&requestedEv*ev<0)return false;
             lut=normalization(ev);
-            return addWeighted(frame,tr,ev,lut,true);
+            prepareLocal(frame,tr,lut);
+            boolean ok=addWeighted(frame,tr,ev,lut,true);
+            if(ok&&Math.abs(ev)>=.25){double cx=(w-1)*.5,cy=(h-1)*.5;exposureGuide.add((x,y)->{double xx=x-cx+localAlignment.x(x,y),yy=y-cy+localAlignment.y(x,y);return sample(frame,cx+tr.dx+tr.cos*xx-tr.sin*yy,cy+tr.dy+tr.sin*xx+tr.cos*yy);},(x,y)->ref[y*w+x],lut,this::checkCancelled);}
+            return ok;
         }
+        if(drizzle==null)prepareLocal(frame,tr,null);
         boolean ok=addWeighted(frame,tr,0,null,false);
         if(ok&&drizzle!=null)drizzle.add(frame,tr,ref,options.ghost);
         return ok;
@@ -178,7 +192,7 @@ public final class Fusion {
         Transform best=new Transform(dx,dy,0);best.cost=transformScore(a,best,margin,lut);
         // Angle steps correspond to about 4, 2, 1 and 0.5 pixels at the outer image edge.
         double radius=Math.max(w,h)*.5;
-        for(int pass=0;pass<4;pass++){
+        for(int pass=0;pass<4;pass++){checkCancelled();
             double d=2.0/Math.pow(2,pass),ang=Math.min(.012,4.0/radius)/Math.pow(2,pass);
             for(int round=0;round<2;round++){
                 Transform center=best;
@@ -194,10 +208,14 @@ public final class Fusion {
             }
         }return best;
     }
+    private void prepareLocal(int[] frame,Transform t,int[] lut){
+        double cx=(w-1)*.5,cy=(h-1)*.5;
+        localAlignment=new LocalAlignment(ref,w,h,(x,y)->{double xx=x-cx,yy=y-cy;int p=sample(frame,cx+t.dx+t.cos*xx-t.sin*yy,cy+t.dy+t.sin*xx+t.cos*yy);return p<0?-1:normalizedLum(p,lut);},this::checkCancelled);
+    }
     private void alignedRow(int[] frame,Transform t,int y,int[] row){
         double cx=(w-1)*.5,cy=(h-1)*.5,yy=y-cy;
         double sx=cx+t.dx-t.cos*cx-t.sin*yy,sy=cy+t.dy-t.sin*cx+t.cos*yy;
-        for(int x=0;x<w;x++,sx+=t.cos,sy+=t.sin)row[x]=sample(frame,sx,sy);
+        for(int x=0;x<w;x++,sx+=t.cos,sy+=t.sin){if(localAlignment==null)row[x]=sample(frame,sx,sy);else{double dx=localAlignment.x(x,y),dy=localAlignment.y(x,y);row[x]=sample(frame,sx+t.cos*dx-t.sin*dy,sy+t.sin*dx+t.cos*dy);}}
     }
     private int residual(int q,int p,int[] lut,boolean hdr){
         if(p<0)return 255;
@@ -211,15 +229,23 @@ public final class Fusion {
         double scale=hdr?Math.pow(2,-ev)/4:1;
         int[] rad=new int[256],matchLut=new int[256];double strict=options.ghost/100.0;
         for(int i=0;i<256;i++){rad[i]=clamp((int)Math.round(LINEAR[i]*scale),0,4095);matchLut[i]=(int)Math.round(255*(1-ramp(i,18-10*strict,95-55*strict)));}
+        int added=ParallelBands.sum(w,h,(start,end)->accumulateBand(frame,t,ev,lut,hdr,rad,matchLut,start,end));
+        if(added==0)return false;accepted++;if(hdr&&Math.abs(ev)>=.25)bracketed++;return true;
+    }
+    private int accumulateBand(int[] frame,Transform t,double ev,int[] lut,boolean hdr,int[] rad,int[] matchLut,int start,int end){
         int added=0;int[] prev=new int[w],cur=new int[w],next=new int[w],pixels=new int[w],ahead=new int[w];
-        alignedRow(frame,t,0,pixels);residualRow(pixels,lut,0,cur,hdr);System.arraycopy(cur,0,prev,0,w);
-        alignedRow(frame,t,1,ahead);residualRow(ahead,lut,1,next,hdr);
-        for(int y=0;y<h;y++){
+        alignedRow(frame,t,Math.max(0,start-1),ahead);residualRow(ahead,lut,Math.max(0,start-1),prev,hdr);
+        alignedRow(frame,t,start,pixels);residualRow(pixels,lut,start,cur,hdr);
+        alignedRow(frame,t,Math.min(h-1,start+1),ahead);residualRow(ahead,lut,Math.min(h-1,start+1),next,hdr);
+        for(int y=start;y<end;y++){
+            checkCancelled();
             for(int x=0;x<w;x++){
                 int i=y*w+x,p=pixels[x],q=ref[i];if(p<0)continue;
                 int quality=hdr?hdrQuality(p):255;
-                int local=(cur[x]*4+prev[x]+next[x]+cur[Math.max(0,x-1)]+cur[Math.min(w-1,x+1)]+4)/8;
-                int match=(matchLut[cur[x]]*matchLut[local]+127)/255;
+                int local=directions.residual(x,y,cur[x],cur[Math.max(0,x-1)],cur[Math.min(w-1,x+1)],prev[x],next[x]);
+                // Adapt rejection to measured JPEG noise, while retaining a hard motion guard.
+                int allowance=hdr?0:Math.min(12,Math.max(0,Math.round(noiseMap.at(x,y)-3)));
+                int match=(matchLut[Math.max(0,cur[x]-allowance)]*matchLut[Math.max(0,local-allowance)]+127)/255;
                 if(hdr&&ev>=-.18)quality=(quality*HDR_LIGHT[maxChannel(q)]+127)/255;
                 if(hdr&&ev<=.18)quality=(quality*HDR_DARK[lum(q)]+127)/255;
                 int weight=(15*quality*match+32512)/65025;if(weight==0)continue;
@@ -229,9 +255,9 @@ public final class Fusion {
                 b[i]=(short)(((b[i]&65535)*old+rad[p&255]*weight+total/2)/total);
                 n[i]=(byte)total;added++;
             }
-            if(y+1<h){int[] tmp=prev;prev=cur;cur=next;next=tmp;tmp=pixels;pixels=ahead;ahead=tmp;alignedRow(frame,t,Math.min(y+2,h-1),ahead);residualRow(ahead,lut,Math.min(y+2,h-1),next,hdr);}
+            if(y+1<end){int[] tmp=prev;prev=cur;cur=next;next=tmp;tmp=pixels;pixels=ahead;ahead=tmp;alignedRow(frame,t,Math.min(y+2,h-1),ahead);residualRow(ahead,lut,Math.min(y+2,h-1),next,hdr);}
         }
-        if(added==0)return false;accepted++;if(hdr&&Math.abs(ev)>=.25)bracketed++;return true;
+        return added;
     }
     /** Experimental 2x shift-and-add. Each original pixel contributes to a nearby
      * high-resolution lattice point using inverse registration, not an upscaled copy.
@@ -242,37 +268,40 @@ public final class Fusion {
         void add(int[] src,Transform t,int[] reference,int ghost){
             int phaseX=Math.floorMod((int)Math.round(t.dx*2),2),phaseY=Math.floorMod((int)Math.round(t.dy*2),2);phases|=1<<(phaseX+2*phaseY);frames++;
             double cx=(w-1)*.5,cy=(h-1)*.5;int limit=35-ghost/5;
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            for(int y=0;y<h;y++){checkCancelled();for(int x=0;x<w;x++){
                 double dx=x-cx-t.dx,dy=y-cy-t.dy,rx=cx+t.cos*dx+t.sin*dy,ry=cy-t.sin*dx+t.cos*dy;
-                int xx=(int)Math.round(rx*2),yy=(int)Math.round(ry*2);if(xx<0||yy<0||xx>=sw||yy>=sh)continue;
+                double fx=rx*2,fy=ry*2;int xx=(int)Math.floor(fx),yy=(int)Math.floor(fy);
                 int p=src[y*w+x],q=sample(reference,rx,ry);if(q<0||Math.abs(lum(p)-lum(q))>limit)continue;
-                int i=yy*sw+xx,n=count[i]&255;if(n>=16)continue;int k=n+1;
-                rr[i]=(short)(((rr[i]&65535)*n+LINEAR[(p>>16)&255]+k/2)/k);
-                gg[i]=(short)(((gg[i]&65535)*n+LINEAR[(p>>8)&255]+k/2)/k);
-                bb[i]=(short)(((bb[i]&65535)*n+LINEAR[p&255]+k/2)/k);count[i]=(byte)k;
-            }
+                for(int j=0;j<=1;j++)for(int u=0;u<=1;u++){int sx=xx+u,sy=yy+j;if(sx<0||sy<0||sx>=sw||sy>=sh)continue;double footprint=(1-Math.abs(fx-sx))*(1-Math.abs(fy-sy));int weight=(int)Math.round(15*footprint);if(weight<2)continue;int i=sy*sw+sx,n=count[i]&255,k=n+weight;if(k>240)continue;
+                rr[i]=(short)(((rr[i]&65535)*n+LINEAR[(p>>16)&255]*weight+k/2)/k);
+                gg[i]=(short)(((gg[i]&65535)*n+LINEAR[(p>>8)&255]*weight+k/2)/k);
+                bb[i]=(short)(((bb[i]&65535)*n+LINEAR[p&255]*weight+k/2)/k);count[i]=(byte)k;}
+            }}
         }
         int[] finish(int[] base){
             if(frames<4||Integer.bitCount(phases)<3)return base;
             int covered=0;for(byte v:count)if(v!=0)covered++;if(covered<count.length*.55)return base;
             int[] out=new int[count.length];
-            for(int y=0;y<sh;y++)for(int x=0;x<sw;x++){
+            for(int y=0;y<sh;y++){checkCancelled();for(int x=0;x<sw;x++){
                 int i=y*sw+x,p=sample(base,Math.min(w-1,x*.5),Math.min(h-1,y*.5)),n=count[i]&255;
                 if(n==0){out[i]=0xff000000|p;continue;}
                 // Conservative blending to limit uneven sampling and ringing.
-                int weight=Math.min(3,n);int r=(SRGB[rr[i]&65535]*weight+((p>>16)&255)*(4-weight)+2)/4;
+                int weight=Math.min(3,Math.max(1,(n+4)/5));int r=(SRGB[rr[i]&65535]*weight+((p>>16)&255)*(4-weight)+2)/4;
                 int g=(SRGB[gg[i]&65535]*weight+((p>>8)&255)*(4-weight)+2)/4,b=(SRGB[bb[i]&65535]*weight+(p&255)*(4-weight)+2)/4;
                 out[i]=0xff000000|r<<16|g<<8|b;
-            }superApplied=true;return out;
+            }}superApplied=true;return out;
         }
     }
-    public int[] finish(){
+    public interface Developer { boolean develop(int[] pixels,int w,int h,int noise,int sharp,Runnable check); }
+    public int[] finish(){return finish(null);}
+    public int[] finish(Developer developer){
         int[] out=mode==Mode.HDR?finishHdr():finish(mode==Mode.NIGHT);
+        if(exposureGuide!=null&&bracketed>0)exposureGuide.apply(out,options.hdr,this::checkCancelled);
         if(drizzle!=null){out=drizzle.finish(out);drizzle=null;}
         int ow=outputWidth(),oh=outputHeight();
-        if(mode==Mode.DENOISE&&options.noise>0)filter(out,ow,oh,false,options.noise);
-        int sharp=mode==Mode.DETAIL?Math.min(100,(options.sharp*65+17)/35):mode==Mode.DENOISE?options.sharp/3:options.sharp;
-        if(sharp>0)filter(out,ow,oh,true,sharp);
+        int noise=mode==Mode.NIGHT?options.noise/2:mode==Mode.DENOISE?options.noise:0;
+        int sharp=mode==Mode.NATURAL?0:mode==Mode.DETAIL?Math.min(100,(options.sharp*65+17)/35):mode==Mode.DENOISE?options.sharp/3:options.sharp;
+        if(developer==null||!developer.develop(out,ow,oh,noise,sharp,this::checkCancelled)){if(noise>0)AdaptiveDevelop.denoise(out,ow,oh,noise,this::checkCancelled);if(sharp>0)AdaptiveDevelop.sharpen(out,ow,oh,sharp,this::checkCancelled);}
         return out;
     }
     private int[] finishHdr(){
@@ -280,6 +309,7 @@ public final class Fusion {
         // Soft shoulder: linear radiance above reference white is compressed rather than clipped.
         for(int i=0;i<4096;i++){double x=4.0*i/4095;double mix=options.hdr/100.0;double v=bracketed==0?Math.min(1,x):(1-mix)*Math.min(1,x)+mix*x*(1+x/16)/(1+x);tone[i]=SRGB[clamp((int)Math.round(v*4095),0,4095)];}
         for(int i=0;i<out.length;i++){
+            if(i%w==0)checkCancelled();
             int q=ref[i],weight=n[i]&255;
             // Feather very low-confidence recovery into the reference, instead of
             // abruptly switching from a recovered pixel to an unprocessed pixel.
@@ -290,24 +320,6 @@ public final class Fusion {
             out[i]=0xff000000|(tone[rr]<<16)|(tone[gg]<<8)|tone[bb];
         }return out;
     }
-    // Three row buffers avoid a second full-size image. Sharpen only luminance, or smooth
-    // nearby colors with edge-aware weights. Neither filter invents sensor resolution.
-    private static void filter(int[] out,int w,int h,boolean detail,int strength){
-        int[] prev=new int[w],cur=new int[w],next=new int[w];
-        System.arraycopy(out,0,cur,0,w);System.arraycopy(out,w,next,0,w);
-        for(int y=1;y<h-1;y++){
-            int[] tmp=prev;prev=cur;cur=next;next=tmp;System.arraycopy(out,(y+1)*w,next,0,w);
-            for(int x=1;x<w-1;x++){
-                int p=cur[x],l=lum(p),a=cur[x-1],b=cur[x+1],c=prev[x],d=next[x];
-                if(detail){int high=l-(lum(a)+lum(b)+lum(c)+lum(d)+2)/4;int amount=Math.abs(high)<3?0:clamp((int)Math.round(high*strength/100.0),-15,15);out[y*w+x]=0xff000000|(clamp(((p>>16)&255)+amount,0,255)<<16)|(clamp(((p>>8)&255)+amount,0,255)<<8)|clamp((p&255)+amount,0,255);}
-                else {int rr=((p>>16)&255)*4,gg=((p>>8)&255)*4,bb=(p&255)*4,weight=4;
-                    // Reuse the four neighbors without allocating a per-pixel array.
-                    for(int j=0;j<4;j++){int q=j==0?a:j==1?b:j==2?c:d;int diff=Math.abs(lum(q)-l);int k=(int)Math.round((diff<=7?6:diff<=14?2:0)*strength/100.0);if(k==0)continue;rr+=((q>>16)&255)*k;gg+=((q>>8)&255)*k;bb+=(q&255)*k;weight+=k;}
-                    out[y*w+x]=0xff000000|((rr+weight/2)/weight<<16)|((gg+weight/2)/weight<<8)|(bb+weight/2)/weight;
-                }
-            }
-        }
-    }
     public int[] finish(boolean night){
         // Estimate shadow lift from reference brightness; preserve highlights with a shoulder.
         int[] hist=new int[256];int samples=0;
@@ -317,7 +329,7 @@ public final class Fusion {
         int[] tone=new int[4096];
         for(int i=0;i<tone.length;i++){double v=i/4095.0;v=gain*v/(1+(gain-1)*v);double s=v<=0.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-0.055;tone[i]=Math.max(0,Math.min(255,(int)Math.round(s*255)));}
         int[] out=new int[ref.length];
-        for(int i=0;i<out.length;i++){out[i]=0xff000000|(tone[r[i]&65535]<<16)|(tone[g[i]&65535]<<8)|tone[b[i]&65535];}
+        for(int i=0;i<out.length;i++){if(i%w==0)checkCancelled();out[i]=0xff000000|(tone[r[i]&65535]<<16)|(tone[g[i]&65535]<<8)|tone[b[i]&65535];}
         return out;
     }
 }
