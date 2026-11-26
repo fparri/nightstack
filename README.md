@@ -2,7 +2,7 @@
 
 **Fotografia computazionale per Android. Più scatti, una sola fotografia.**
 
-Versione 0.7.0 · Android 10+ · Elaborazione offline
+Versione 0.8.0 · Android 10+ · Elaborazione offline
 
 NightStack è una fotocamera alternativa per Android, progettata per migliorare le fotografie attraverso la combinazione di più scatti della stessa scena. È particolarmente indicata per gli ambienti poco illuminati, le scene ad alto contrasto e le fotografie in cui si desiderano maggiore dettaglio o minore rumore digitale.
 
@@ -117,7 +117,7 @@ Per segnalare un problema o proporre un miglioramento, visita la sezione [Issues
 
 ---
 
-**NightStack 0.7.0** · Fotografia computazionale indipendente per Android.
+**NightStack 0.8.0** · Fotografia computazionale indipendente per Android.
 
 ## Risoluzione e confronto (0.6.0)
 
@@ -146,3 +146,26 @@ Il percorso cache salva i JPEG acquisiti, registra su anteprima comune, decodifi
 GPU e super-risoluzione rimangono disponibili solo nel motore RAM. HDR su cache usa una guida globale a risoluzione ridotta; il risultato non è necessariamente identico al motore RAM. Decodificatore Camera1, buffer nativi, EXIF Android e JPEG callback possono comunque richiedere RAM. Il percorso cache può essere più lento e consumare più batteria; non si promette supporto universale 24/48/108 MP.
 
 Test opzionale: `NIGHTSTACK_LARGE_TEST=large bash tests/run.sh` verifica un burst sintetico 12 MP, 8 fotogrammi, JVM 128 MiB, inclusa generazione di un JPEG a dimensioni native. Non è un test Android.
+
+## Texture Preservation Engine (0.8.0)
+
+- Nuovo sviluppo CPU a tre scale (bande non decimate con filtri a raggio 1, 2 e 4), shrinkage ispirato a Wiener, protezione locale delle texture tramite varianza e contrasto, denoise cromatico separato e microcontrasto/nitidezza a due scale con limiti anti-alone. Non è una DWT ortogonale né un'implementazione completa di Sabre. Il filtro GPU sperimentale precedente rimane invariato; tenerlo spento per utilizzare il nuovo sviluppo CPU.
+- Fusione robusta: tolleranza adattata al rumore JPEG e controllo degli outlier contro la stima temporale oltre al riferimento. Nel percorso cache, raffinamento subpixel residuo a piena risoluzione nelle modalità non HDR, dopo registrazione globale; griglia comune ancorata all'immagine e campionamento diretto della sorgente. I dettagli reali non possono essere recuperati se già persi nel JPEG del driver.
+- Preset nelle impostazioni: Naturale/texture (rumore 35, nitidezza 65), Equilibrato (60,45), Notte estrema (90,35). I preset modificano gli slider, non cambiano la modalità di scatto. Le impostazioni preesistenti sono conservate. Come prima, in Notte l'intensità di denoise effettiva è dimezzata; in Anti-rumore è piena.
+- Diagnostica: Ultima foto > Analisi scatto, oppure Impostazioni avanzate > Analisi dell'ultimo scatto. Numero di frame ammessi, peso medio normalizzato, durata acquisizione + elaborazione, spazio dei file temporanei prima della pulizia. Non sono percentuali di qualità o misure di picco RAM. Il numero ammesso su cache riguarda la registrazione globale; il peso indica il contributo effettivo medio, non il numero statistico di campioni indipendenti.
+
+### Esportazione benchmark
+
+Attivare **Esporta raffica e fasi di sviluppo (ZIP)** nelle impostazioni avanzate. Disattivata per impostazione predefinita. Il salvataggio può richiedere più tempo e spazio; il selettore tiene conto del budget aggiuntivo. Lo sviluppo CPU viene forzato per rendere confrontabili le fasi. Il file viene salvato in `Download/NightStack/NightStack_BENCHMARK_*.zip` e può essere condiviso dalla schermata Analisi ultimo scatto. Contiene:
+
+- `frames/frame_XX.jpg`: JPEG originali integrali, in ordine di acquisizione, con EXIF del driver (possono includere informazioni personali).
+- `reference.jpg`: riferimento originale.
+- `01_fusione_neutra.jpg`: solo per Notte, prima del recupero luminosità.
+- `02_prima_denoise.jpg`: dopo fusione, curva tonale ed eventuale super-risoluzione, prima dello sviluppo spaziale.
+- `03_dopo_denoise.jpg`: prima della nitidezza finale.
+- `04_finale.jpg`: copia esatta del JPEG finale salvato, con EXIF.
+- `report.json`: parametri, ordine e selezione dei frame, punteggi nitidezza, EV richieste, dimensioni, tempi, pesi medi e griglia di copertura (celle da 128 px). Le fasi intermedie sono codificate JPEG 4:4:4 senza EXIF; per HDR su cache la correzione globale è applicata solo al finale. Non sono copie lossless degli array.
+
+Per il primo confronto su una scena reale a 12 MP: Notte, 8 frame, Ibrido, 1 GiB (aumentare se necessario), GPU e SR disattivate, originale attivo, prima gli stessi slider 75/40/70 della 0.7.0, poi preset Equilibrato. Per il confronto controllato usare la stessa raffica esportata; due JPEG finali non permettono di separare gli effetti di fusione e sviluppo. Il nuovo algoritmo privilegia le texture e può lasciare più rumore residuo.
+
+Non sono stati introdotti Camera2, CameraX, librerie runtime, bilanciamento del bianco automatico post-scatto (non affidabile senza riferimento neutro), né un nuovo tone mapping HDR integrale. La curva notte globale rimane quella della 0.7.0; il microcontrasto è locale. APK e UI necessitano di verifica su dispositivo Android.

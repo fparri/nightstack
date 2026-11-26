@@ -265,12 +265,15 @@ public final class Fusion {
                 int quality=hdr?hdrQuality(p):255;
                 int local=directions.residual(x,y,cur[x],cur[Math.max(0,x-1)],cur[Math.min(w-1,x+1)],prev[x],next[x]);
                 // Adapt rejection to measured JPEG noise, while retaining a hard motion guard.
-                int allowance=hdr?0:Math.min(12,Math.max(0,Math.round(noiseMap.at(x,y)-3)));
+                int allowance=hdr?0:Math.min(16,Math.max(0,Math.round(noiseMap.at(x,y)*1.6f-3)));
                 int match=(matchLut[Math.max(0,cur[x]-allowance)]*matchLut[Math.max(0,local-allowance)]+127)/255;
                 if(hdr&&ev>=-.18)quality=(quality*HDR_LIGHT[maxChannel(q)]+127)/255;
                 if(hdr&&ev<=.18)quality=(quality*HDR_DARK[lum(q)]+127)/255;
                 int weight=(15*quality*match+32512)/65025;if(weight==0)continue;
-                int old=n[i]&255,total=old+weight;
+                int old=n[i]&255;
+                // A bounded running-estimate gate rejects transient outliers without replacing the reference guard.
+                if(!hdr&&old>=30){int estimate=(77*SRGB[r[i]&65535]+150*SRGB[g[i]&65535]+29*SRGB[b[i]&65535])>>8;int delta=Math.abs(lum(p)-estimate);double limit=Math.max(12,4*noiseMap.at(x,y)+6);if(delta>limit)weight=(int)Math.round(weight*Math.max(0,1-(delta-limit)/(2*limit)));}
+                if(weight==0)continue;weight=Math.min(weight,255-old);if(weight<=0)continue;int total=old+weight;
                 r[i]=(short)(((r[i]&65535)*old+rad[(p>>16)&255]*weight+total/2)/total);
                 g[i]=(short)(((g[i]&65535)*old+rad[(p>>8)&255]*weight+total/2)/total);
                 b[i]=(short)(((b[i]&65535)*old+rad[p&255]*weight+total/2)/total);
@@ -315,14 +318,23 @@ public final class Fusion {
     }
     public interface Developer { boolean develop(int[] pixels,int w,int h,int noise,int sharp,Runnable check); }
     public int[] finish(){return finish(null);}
-    public int[] finish(Developer developer){
+    public interface StageSink { void stage(int stage,int[] pixels,int w,int h); }
+    public int[] finish(Developer developer){return finish(developer,null);}
+    public double meanWeight(int left,int top,int width,int height){long sum=0;for(int y=top;y<top+height;y++)for(int x=left;x<left+width;x++)sum+=n[y*w+x]&255;return sum/(15.0*width*height);}
+    public int[] finish(Developer developer,StageSink stages){
+        if(stages!=null&&mode==Mode.NIGHT)stages.stage(0,finish(false),w,h);
         int[] out=mode==Mode.HDR?finishHdr():finish(mode==Mode.NIGHT);
         if(exposureGuide!=null&&bracketed>0&&globalBrackets<0)exposureGuide.apply(out,options.hdr,this::checkCancelled);
         if(drizzle!=null){out=drizzle.finish(out);drizzle=null;}
         int ow=outputWidth(),oh=outputHeight();
         int noise=mode==Mode.NIGHT?options.noise/2:mode==Mode.DENOISE?options.noise:0;
         int sharp=mode==Mode.NATURAL?0:mode==Mode.DETAIL?Math.min(100,(options.sharp*65+17)/35):mode==Mode.DENOISE?options.sharp/3:options.sharp;
-        if(developer==null||!developer.develop(out,ow,oh,noise,sharp,this::checkCancelled)){if(noise>0)AdaptiveDevelop.denoise(out,ow,oh,noise,this::checkCancelled);if(sharp>0)AdaptiveDevelop.sharpen(out,ow,oh,sharp,this::checkCancelled);}
+        if(stages!=null)stages.stage(1,out,ow,oh);
+        if(stages!=null||developer==null||!developer.develop(out,ow,oh,noise,sharp,this::checkCancelled)){
+            if(noise>0)TextureDevelop.denoise(out,ow,oh,noise,this::checkCancelled);
+            if(stages!=null)stages.stage(2,out,ow,oh);
+            if(sharp>0)TextureDevelop.sharpen(out,ow,oh,sharp,this::checkCancelled);
+        }
         return out;
     }
     private int[] finishHdr(){
