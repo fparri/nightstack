@@ -11,6 +11,8 @@ PASS: synthetic color RGB JPEG MSE 32.04 -> 8.88
 PASS: noise estimation and RGB denoise
 PASS: regional displacement recovery
 PASS: cancellation and memory budget
-PASS: real JPEG with simulated noise RGB JPEG MSE 76.88 -> 45.00
 PASS: 512k-pixel fusion and develop fallback; hash=-1295590270
 PASS: identical output with 1 and 4 available processors
+PASS: native resolution policy, 8 EXIF orientations, region geometry, pan bounds, anchored zoom
+
+Limitazioni: test Java 17 su JVM; APK, gesture, BitmapRegionDecoder, driver e UI Android non collaudati. Motore fotografico invariato.

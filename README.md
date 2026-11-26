@@ -2,7 +2,7 @@
 
 **Fotografia computazionale per Android. Più scatti, una sola fotografia.**
 
-Versione 0.5.0 · Android 10+ · Elaborazione offline
+Versione 0.6.0 · Android 10+ · Elaborazione offline
 
 NightStack è una fotocamera alternativa per Android, progettata per migliorare le fotografie attraverso la combinazione di più scatti della stessa scena. È particolarmente indicata per gli ambienti poco illuminati, le scene ad alto contrasto e le fotografie in cui si desiderano maggiore dettaglio o minore rumore digitale.
 
@@ -77,7 +77,7 @@ Le immagini sono salvate in formato JPEG nella cartella:
 
 Sono accessibili dalla galleria fotografica o dal gestore file dello smartphone. Il JPEG elaborato viene salvato con qualità 96/100.
 
-Per confrontare il risultato con la fotografia di partenza, attiva **Conserva il JPEG originale di riferimento** prima dello scatto. NightStack salverà due immagini, quella elaborata e quella originale (riconoscibile dal nome `NightStack_ORIGINAL_...jpg`). Il pulsante **Ultima foto** permette di scegliere quale visualizzare oppure usare il confronto interattivo con cursore.
+Per confrontare il risultato con la fotografia di partenza, attiva **Conserva il JPEG originale di riferimento** prima dello scatto. NightStack salverà due immagini, quella elaborata e quella originale (riconoscibile dal nome `NightStack_ORIGINAL_...jpg`). Il pulsante **Ultima foto** permette di scegliere quale visualizzare oppure usare il confronto interattivo con cursore. Dalla 0.6.0 il confronto è a schermo intero, con zoom sincronizzato delle due immagini, pinch, doppio tocco, trascinamento, pulsanti +/−, 100% (pixel della foto elaborata) e Adatta. L’anteprima usa bitmap campionate; quando si ingrandisce, le regioni visibili vengono decodificate direttamente dai JPEG salvati, alla risoluzione adeguata allo schermo e, quando possibile, nativa. Il testo indica se il dettaglio è nativo, adattato o non disponibile. Le due immagini condividono la stessa area normalizzata anche quando le risoluzioni differiscono. La conservazione dell’originale è attiva per impostazione predefinita nelle nuove installazioni; le preferenze esistenti vengono rispettate.
 
 L'originale è il JPEG fornito dalla fotocamera del telefono, senza l'elaborazione aggiuntiva di NightStack; non è un file RAW.
 
@@ -117,7 +117,15 @@ Per segnalare un problema o proporre un miglioramento, visita la sezione [Issues
 
 ---
 
-**NightStack 0.5.0** · Fotografia computazionale indipendente per Android.
+**NightStack 0.6.0** · Fotografia computazionale indipendente per Android.
+
+## Risoluzione e confronto (0.6.0)
+
+- Tocca il pulsante MP nell’angolo superiore destro dell’anteprima: vengono elencate le dimensioni JPEG dichiarate da Camera1, con megapixel e larghezza × altezza.
+- **Automatica** privilegia una dimensione nativa compatibile con il limite della modalità e con la memoria. Può ancora ridimensionare quando necessario.
+- **Manuale** memorizza la dimensione scelta e verifica il budget prima dello scatto. Non riduce silenziosamente la risoluzione: se il driver non la accetta, la RAM non è sufficiente o il JPEG restituito ha dimensioni diverse, informa l’utente. Con SR attiva la scelta rappresenta la risoluzione sorgente, non quella finale; il limite SR rimane applicabile.
+- L’elaborazione full-resolution non è garantita su ogni dispositivo: il motore CPU conserva un budget prudente di memoria. Il limite può cambiare con l’heap disponibile. Nessuna modifica agli algoritmi fotografici in questa versione.
+- Confronta la stessa area al 100% e prova una scena statica in luce scarsa. Il JPEG originale è già elaborato dal driver, non è RAW; la fusione non deve necessariamente produrre una differenza visibile in luce buona.
 
 ## Motore 0.5.0
 
