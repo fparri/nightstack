@@ -1,5 +1,15 @@
 # Changelog NightStack
 
+## 0.15.0 – Pareto Edition
+
+- Auto, Notte e HDR in primo piano; Dettaglio e Anti-rumore nel Laboratorio.
+- Auto sceglie lo sviluppo e il profilo per sessione; frame Auto oppure 4/8/12 fissi.
+- Resa Naturale, Equilibrata, Pulita e Manuale nel pannello Pro; preferenze manuali preservate.
+- Impostazioni a categorie, controlli tecnici e benchmark nel Laboratorio; selettore frame coerente con le altre schermate.
+- NV21 su cache legge i file direttamente, evitando raster RGB aggiuntivi.
+- Report con modalità richiesta/effettiva e profilo. Test planner JVM; nessun cambiamento al kernel fotografico, nessun nuovo runtime.
+- VersionCode 16; firma e applicationId invariati.
+
 ## 0.14.0 – Unified Camera Experience
 
 - NV21: full/limited range con scelta automatica confrontata con JPEG Android, override manuale, range registrato nel report e nel replay; letture regionali dei file grezzi.

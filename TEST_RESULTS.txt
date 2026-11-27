@@ -1,13 +1,57 @@
-NightStack 0.14.0 — verifiche desktop (JDK 17, x86-64)
+NightStack 0.15.0 — Pareto Edition
+Desktop x86-64, OpenJDK 21 (javac --release 17), C++17/JNI.
+Command: NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=large bash tests/run.sh
+Exit code: 0.
 
-PASS: suite JVM ordinaria, test regressione fusione, HDR, SR 1,25/1,5/2x/Auto, comparatore, cache, JPEG e PNG.
-PASS: test sintetico 12 MP, 8 frame, JVM -Xmx128m (percorso Java): raster 48.000.000 byte, JPEG 4.936.498 byte, 54,9 s. Tempi desktop non controllati, non Android.
-PASS: JNI (C++17), parità registrazione, bicubica e proiezione SR.
-PASS: test specifico WarpParityTest, fusione 1800x1350 con tre frame, 96 warp nativi, SHA-256 raster identico Java/C++: 88a2aa25c51066aebb16f4ff3260b34dc677207a2e66b8a74aed2549e603f4c6.
-Tempi singole esecuzioni alignment: Java 2,597 s, C++ 1,796 s; non benchmark controllato né misura ARM64.
-PASS: calibrazione range NV21 su campioni sintetici, valori scuri preservati, lettura regionale/file e buffer identici su 4 rotazioni e 2 range (test mirati rieseguiti dopo le modifiche).
-PASS: replay della raffica reale 20261127_114306_743, 8/8 frame, 720x960, range FULL scelto automaticamente. JPEG identici Java/C++ (prima dell'ottimizzazione di lettura regionale, poi verificata con test di equivalenza): fd3bbcf90020c2b424d56569058b22979db0424e41601ceeee63112765899609.
-Luminanza digitale media JPEG originale elaborato 0.13: 22,095; 0.14: 40,213. Pixel con L<16: 54,705% -> 15,115%. Stessa raffica; non una nuova prova Android.
-PASS: parsing sintattico 54 file Java con JavacTask.parse (non type checking Android), 22 XML.
+NATURAL maximum artificial tile-boundary jump: 0
+NIGHT maximum artificial tile-boundary jump: 0
+HDR maximum artificial tile-boundary jump: 1
+DETAIL maximum artificial tile-boundary jump: 0
+DENOISE maximum artificial tile-boundary jump: 0
+Rotation test: 0.762 -> 0.286 MSE
+PASS: SR phase diversity and no-upscale fallback; output 640 x 480
+PASS: anti-rumore MSE 5.09 -> 4.96; detail edge enhanced; HDR clipped highlights 255/255 -> 220/235; ignored EV detected.
+PASS: MSE 81.00 -> 5.09; 8 frames; night lift, moving object and invalid size checks passed.
+PASS: synthetic color RGB JPEG MSE 32.04 -> 8.90
+PASS: noise estimation and RGB denoise
+PASS: regional displacement recovery
+PASS: cancellation and memory budget
+PASS: 512k-pixel fusion and develop fallback; hash=-1543825461
+PASS: identical output with 1 and 4 available processors
+PASS: native resolution policy, 8 EXIF orientations, region geometry, pan bounds, anchored zoom
+PASS: adaptive capture, EV bounds, preview fallback, raster selection/budget
+PASS: Pareto scene, profiles, legacy modes, manual overrides and automatic frame planning
+Texture amplitude old 0.829 / new 0.894
+PASS: flat MSE 57.73 -> 21.35; textured region old 23.85 / new 39.65
+PASS: texture-gated residual alignment
+PASS: all 3 tiled stage JPEGs, mean frame weight 1.98
+PASS: tiled fusion 513x387, 3 frames, JPEG decoded, MSE 2.089
+PASS: tiled HDR recognizes exposure variation and writes full raster
+PASS: cache budget and cancellation
+PASS: 12 MP, 8 frames under -Xmx128m; raster 48000000 bytes, JPEG 4936498 bytes, largest reference region 147456 px, 52.1 s
+PASS: bicubic invariants, confidence weighting, raw cache exactness/cleanup, JPEG quality levels, lossless PNG
+SR analytic texture, bicubic MSE 12.284, reconstruction 1.561, coverage 1.000
+PASS: integrated tiled SR 512x384, 1.000 tile coverage
+PASS: SR factor 5 -> 320x240
+PASS: SR factor 6 -> 384x288
+PASS: SR factor 0 -> 512x384
+PASS: RGB pyramid identity, invalid HDR, SR reconstruction and native fallback
+Java 0.161 s
+C++ JNI 0.140 s
+PASS: native C++ registration parity (-5819352739633246281)
+Java: 3 accepted, 0 native warps, 2.052 s alignment
+C++ JNI: 3 accepted, 96 native warps, 1.781 s alignment
+PASS: complete native warp parity (88a2aa25c51066aebb16f4ff3260b34dc677207a2e66b8a74aed2549e603f4c6)
 
-NON VERIFICATO: compilazione APK, lint Android, UI effettiva, acquisizione NV21 a risoluzione superiore, calibrazione Android in tempo reale, performance ARM64, nuovo controllo SR sulle altre raffiche reali. GPU end-to-end e coda di elaborazione non implementate. I test desktop non sostituiscono il collaudo su dispositivo.
+PASS: Replay della raffica NV21 reale 20261127_114306_743 con impostazioni del report,
+720x960, 8/8 fotogrammi, FULL range, C++ JNI, 2,68 s desktop.
+SHA-256 del JPEG identico al replay 0.14.0:
+fd3bbcf90020c2b424d56569058b22979db0424e41601ceeee63112765899609
+Il replay verifica il core con parametri fissi; non simula la UI o la pianificazione Auto Android.
+PASS: parsing sintattico di 56 file Java (non compilazione Android) e parsing di 22 XML.
+
+NON VERIFICATO: APK Android, lint, UI effettiva, migrazione SharedPreferences su telefono,
+prestazioni ARM64, nuova modalità Auto su smartphone, NV21 ad alta risoluzione.
+Nessun nuovo kernel C++/NEON/GPU, nessuna misura della riduzione dei tempi Android.
+Obiettivi di 30 secondi, qualità ottica, riprogettazione completa dei package e ulteriori
+ottimizzazioni di allineamento/fusione restano parte delle prossime fasi.

@@ -1,0 +1,28 @@
+package it.nightstack.camera;
+
+/** Pure session planner: no Android dependencies, no changes to legacy mode ordinals. */
+public final class ParetoPolicy {
+    private ParetoPolicy() {}
+    public static final int NATURAL=0, BALANCED=1, CLEAN=2, MANUAL=3;
+    public static int profile(int value){return Math.max(0,Math.min(3,value));}
+    public static Fusion.Mode effectiveMode(Fusion.Mode requested, SmartCapturePolicy.Scene scene){
+        if(requested!=Fusion.Mode.NATURAL)return requested;
+        if(!scene.valid)return Fusion.Mode.NATURAL;
+        if(scene.mean<45 || scene.mean<65 && scene.shadows>.55)return Fusion.Mode.NIGHT;
+        return Fusion.Mode.DENOISE;
+    }
+    public static Fusion.Options options(Fusion.Options base, int profile, Fusion.Mode requested, SmartCapturePolicy.Scene scene){
+        if(profile==MANUAL || requested==Fusion.Mode.DETAIL || requested==Fusion.Mode.DENOISE)return base;
+        int sharp=profile==NATURAL?65:profile==CLEAN?35:45;
+        int noise=profile==NATURAL?35:profile==CLEAN?85:60;
+        Fusion.Mode effective=effectiveMode(requested,scene);
+        if(effective==Fusion.Mode.DENOISE && scene.valid){
+            double strength=scene.mean>=100?.35:scene.mean>=65?.55:.75;
+            noise=(int)Math.round(noise*strength);
+        }
+        return new Fusion.Options(sharp,noise,base.hdr,base.ghost,base.best,base.rotation,base.superResolution,base.multiBand,base.adaptiveNight,base.nightIso,base.nightExposure,base.srScaleQuarter);
+    }
+    public static int frameCount(SmartCapturePolicy.Scene scene,int maximum,Fusion.Mode effective,boolean sr,boolean stable,boolean automatic){
+        return automatic?SmartCapturePolicy.frames(scene,maximum,effective,sr,stable):maximum;
+    }
+}
