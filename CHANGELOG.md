@@ -1,16 +1,19 @@
-# 0.11.0 — Streamlined Performance & Smart Capture
+# NightStack – Changelog
 
-## Streamlining prima delle funzionalità
-- Estratti `CaptureSettings`, `CaptureSession`, `SettingsPanel`, `CameraUi`. Un'unica definizione di palette/controlli e valori predefiniti; preservate chiavi delle preferenze e package.
-- Una riga di modalità scorrevole, selezione fotogrammi più compatta, impostazioni divise Foto/Motore/Test con tab fissi e stato selezionato, progress bar effettiva per fusione su cache. Conservati comparatore e selettore MP. Nessun framework UI esterno.
-- Evita la riapertura della fotocamera quando si salvano opzioni che non modificano la risoluzione o il budget.
+## 0.12.0 – Professional Camera
+- Native vector icon toolbar, compact mode selector, circular shutter, Pro controls.
+- Driver-declared ISO, EV, zoom, camera selection and focus; optional preview histogram, zebra, peaking, level and grid; last-photo thumbnail.
+- Disable inapplicable SR and spatial denoise controls; native-resolution SR pilot even if global phase diversity is weak.
+- Prefer raster cache, parallel native cubic resampling, ARM64 NEON (not yet tested on ARM) and separate alignment timing.
 
-## Motore
-- La SR non forza più tessere da 128 prima della verifica globale delle fasi. Se le fasi superano la soglia, verifica anche 3 patch native (almeno 2 con copertura >=60%) prima di riservare il candidato; soglia finale di copertura invariata. Report con motivi, campioni e tile effettivo. Euristica prudenziale: può escludere scene con supporto in zone non campionate.
-- Catmull-Rom C++ con tabella fixed-point identica a Java, una JNI per tessera (non per pixel), solo non-SR quando margine heap sufficiente; fallback Java. Coordinate e registrazione ancora Java/C++ misti. `nativeWarpTiles` distingue l'uso effettivo dal solo backend disponibile. NEON presente nel precedente smoothing, non in un nuovo kernel SIMD esplicito per il bicubico.
-- Cache raster Auto/regionale/raster; migrazione vecchio booleano, bande in base a margine heap, conversioni bulk IntBuffer. Budget per tile incrementato per gli array coordinate JNI; spazio insufficiente -> JPEG regionale.
-- Buffer GLES allocati per capacità e riutilizzati tramite `glBufferSubData`, location uniform memorizzate. Accumulo e sincronizzazione ancora per frame; GPU off di default per nuove installazioni.
-- Pianificazione adattiva opzionale basata su anteprima RGB ridotta e giroscopio; bracketing adattivo opzionale entro gamma EV. Stati termici Android iniziale/finale e statistiche anteprima nel report. Non sono temperatura in gradi né misure fisiche del sensore.
+- Optional ISO/exposure-aware night gain; missing EXIF falls back to the standard curve.
+- SR tile memory budget and detailed diagnostics.
 
-## Non completato
-NV21 burst e pipeline GPU persistente completa; arresto adattivo durante raffica; istogramma/focus peaking live; verifica visiva/accessibilità Android; build APK e test NEON/driver sullo smartphone. Queste funzioni non sono dichiarate operative. L'obiettivo 30–60 s su telefono rimane da misurare. Vedi TEST_RESULTS.txt.
+## Earlier releases
+- 0.11: modular settings/session, adaptive capture, native cubic resampling, SR early rejection.
+- 0.10: JNI registration, experimental GPU accumulation, multiscale HDR and cache SR.
+- 0.9: bicubic warp, confidence, replay and PNG benchmark.
+- 0.8: texture development, benchmark burst export.
+- 0.7: tiled cache fusion and streaming JPEG.
+- 0.6: resolution selector and synchronized zoom comparison.
+- 0.4–0.5: local alignment, adaptive denoise, parallel CPU and experimental GPU development.

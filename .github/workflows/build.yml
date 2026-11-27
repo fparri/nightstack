@@ -49,25 +49,25 @@ jobs:
           TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0"
           mkdir -p dist
           "$TOOLS/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/nightstack-aligned.apk"
-          "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias nightstack --ks-pass env:KS_PASS --key-pass env:KS_PASS --out dist/NightStack-0.11.0-release.apk "$RUNNER_TEMP/nightstack-aligned.apk"
-          "$TOOLS/apksigner" verify --verbose --print-certs dist/NightStack-0.11.0-release.apk
-          "$TOOLS/zipalign" -c -P 16 4 dist/NightStack-0.11.0-release.apk
-          (cd dist && sha256sum NightStack-0.11.0-release.apk > SHA256SUMS.txt)
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias nightstack --ks-pass env:KS_PASS --key-pass env:KS_PASS --out dist/NightStack-0.12.0-release.apk "$RUNNER_TEMP/nightstack-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs dist/NightStack-0.12.0-release.apk
+          "$TOOLS/zipalign" -c -P 16 4 dist/NightStack-0.12.0-release.apk
+          (cd dist && sha256sum NightStack-0.12.0-release.apk > SHA256SUMS.txt)
           echo 'signed=true' >> "$GITHUB_OUTPUT"
       - name: Signed release APK
         if: steps.sign.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: NightStack-0.11.0-release-signed
+          name: NightStack-0.12.0-release-signed
           path: |
-            dist/NightStack-0.11.0-release.apk
+            dist/NightStack-0.12.0-release.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
       - name: Unsigned release APK (not installable)
         if: steps.sign.outputs.signed != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: NightStack-0.11.0-release-UNSIGNED
+          name: NightStack-0.12.0-release-UNSIGNED
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
       - name: Android lint

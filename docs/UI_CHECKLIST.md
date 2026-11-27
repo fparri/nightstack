@@ -1,4 +1,4 @@
-# UI: checklist di collaudo 0.11.0
+# UI: checklist di collaudo 0.12.0
 
 Ispirata ai criteri Android/Material 3, con sole Views native (nessuna libreria Material). Non costituisce certificazione di conformità.
 
@@ -11,5 +11,9 @@ Ispirata ai criteri Android/Material 3, con sole Views native (nessuna libreria 
 - [ ] Risoluzione manuale 12 MP resta invariata in foto; compare con zoom e pan sincronizzati.
 - [ ] Durante scatto: avanzamento frame; durante fusione cache: percentuale 0–100; durante preparazione: stato indeterminato. Annullamento e background non lasciano file temporanei della sessione.
 - [ ] Prova contrasto e navigazione D-pad/tastiera. Confronto con zoom e orientamenti EXIF.
+
+- [ ] Pro: ISO only when advertised; inspect actual EXIF, EV and focus readback, digital zoom and camera selection.
+- [ ] Grid, histogram, zebra, peaking and gravity level aligned with preview in all orientations; pause during capture.
+- [ ] Confirm SR and spatial denoise controls are disabled in incompatible modes.
 
 Riferimenti ufficiali: https://developer.android.com/design/ui/mobile/guides/layout-and-content/edge-to-edge ; https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/tier-2 ; https://developer.android.com/design/ui/mobile/guides/layout-and-content/grids-and-units .

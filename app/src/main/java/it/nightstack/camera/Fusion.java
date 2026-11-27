@@ -12,10 +12,13 @@ public final class Fusion {
     private final Mode mode;
     public static final class Options {
         public final int sharp,noise,hdr,ghost;
-        public final boolean best,rotation,superResolution,multiBand;
+        public final boolean best,rotation,superResolution,multiBand,adaptiveNight; public final int nightIso; public final double nightExposure;
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution){this(sharp,noise,hdr,ghost,best,rotation,superResolution,true);}
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand){
-            this.multiBand=multiBand;this.sharp=clamp(sharp,0,100);this.noise=clamp(noise,0,100);this.hdr=clamp(hdr,0,100);this.ghost=clamp(ghost,0,100);this.best=best;this.rotation=rotation;this.superResolution=superResolution;
+            this(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,false,0,0);
+        }
+        public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand,boolean adaptiveNight,int nightIso,double nightExposure){
+            this.adaptiveNight=adaptiveNight;this.nightIso=Math.max(0,nightIso);this.nightExposure=Double.isFinite(nightExposure)?Math.max(0,nightExposure):0;this.multiBand=multiBand;this.sharp=clamp(sharp,0,100);this.noise=clamp(noise,0,100);this.hdr=clamp(hdr,0,100);this.ghost=clamp(ghost,0,100);this.best=best;this.rotation=rotation;this.superResolution=superResolution;
         }
         public static Options defaults(){return new Options(35,50,65,70,true,true,false);}
     }
@@ -34,7 +37,7 @@ public final class Fusion {
     void setAccelerator(Accelerator a){accelerator=a;}
     private boolean prealigned;
     private byte[] registrationConfidence;
-    private int globalMedian=-1,globalBrackets=-1;
+    private int globalMedian=-1,globalBrackets=-1,globalP95=-1;
     /** Coordinate mapping in registration image pixels, reference -> source. */
     public static final class Registration {
         final double dx,dy,cos,sin,ev; final int w,h; final LocalAlignment local;
@@ -46,7 +49,11 @@ public final class Fusion {
     }
     public Registration registration(){return registration;}
     public int median(){int[] hist=new int[256];int count=0;for(int i=0;i<ref.length;i+=17){hist[lum(ref[i])]++;count++;}int m=0,sum=0;while(m<255&&(sum+=hist[m])<(count+1)/2)m++;return m;}
-    public void globalTone(int median,int brackets){globalMedian=median;globalBrackets=brackets;}
+    public int percentile95(){int[] hist=new int[256];int count=0;for(int i=0;i<ref.length;i+=17){hist[lum(ref[i])]++;count++;}int m=0,sum=0;while(m<255&&(sum+=hist[m])<Math.ceil(count*.95))m++;return m;}
+    public void globalTone(int median,int brackets){globalTone(median,brackets,-1);}
+    public void globalTone(int median,int brackets,int p95){globalMedian=median;globalBrackets=brackets;globalP95=p95;}
+    /** Bounded experimental JPEG shadow curve, using actual reference EXIF when available. */
+    public static double nightGain(int median,int p95,int iso,double exposure,boolean adaptive){double base=Math.max(1.0,Math.min(2.8,Math.pow(85.0/Math.max(12,median),0.85)));if(!adaptive||iso<=0||!Double.isFinite(exposure)||exposure<=0)return base;double dark=Math.max(0,Math.min(1,(50-median)/42.0));double quality=1/(1+Math.max(0,Math.log(iso/800.0)/Math.log(2))*.28);double shutter=Math.max(.45,Math.min(1,exposure*30));double extra=dark*quality*shutter*.40;double limit=3.6-Math.max(0,Math.min(1,(p95-180)/65.0))*1.0;return Math.max(1,Math.min(limit,base*(1+extra)));}
     /** Prewarped RGB tile; -1 is an invalid sample, valid samples are 24-bit RGB. */
     public boolean addRegistered(int[] pixels,double ev){return addRegistered(pixels,ev,null);}
     public boolean addRegistered(int[] pixels,double ev,byte[] confidence){if(pixels.length!=ref.length||(confidence!=null&&confidence.length!=ref.length))throw new IllegalArgumentException();prealigned=true;localAlignment=null;registrationConfidence=confidence;try{boolean ok=addWeighted(pixels,new Transform(0,0,0),ev,mode==Mode.HDR?normalization(ev):null,mode==Mode.HDR);if(ok&&temporalBands!=null)temporalBands.add(pixels,confidence,this::checkCancelled);return ok;}finally{prealigned=false;registrationConfidence=null;}}
@@ -373,7 +380,7 @@ public final class Fusion {
         for(int i=0;i<ref.length;i+=17){hist[lum(ref[i])]++;samples++;}
         int median=0,sum=0;while(median<255&&(sum+=hist[median])<samples/2)median++;
         if(globalMedian>=0)median=globalMedian;
-        double gain=night?Math.max(1.0,Math.min(2.8,Math.pow(85.0/Math.max(12,median),0.85))):1.0;
+        double gain=night?nightGain(median,options.adaptiveNight?(globalP95>=0?globalP95:percentile95()):0,options.nightIso,options.nightExposure,options.adaptiveNight):1.0;
         int[] tone=new int[4096];
         for(int i=0;i<tone.length;i++){double v=i/4095.0;v=gain*v/(1+(gain-1)*v);double s=v<=0.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-0.055;tone[i]=Math.max(0,Math.min(255,(int)Math.round(s*255)));}
         return tone;

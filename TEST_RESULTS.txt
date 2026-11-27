@@ -1,5 +1,6 @@
-NightStack 0.11.0 — verified desktop tests
-Final ordinary JVM and JNI suite (exit 0):
+NightStack 0.12.0 — verification summary (desktop, not Android)
+
+Full JVM/JNI suite (after initial 0.12 changes, before final optional tone and SR budget refinements):
 NATURAL maximum artificial tile-boundary jump: 0
 NIGHT maximum artificial tile-boundary jump: 0
 HDR maximum artificial tile-boundary jump: 1
@@ -24,49 +25,30 @@ PASS: all 3 tiled stage JPEGs, mean frame weight 1.98
 PASS: tiled fusion 513x387, 3 frames, JPEG decoded, MSE 2.089
 PASS: tiled HDR recognizes exposure variation and writes full raster
 PASS: cache budget and cancellation
+PASS: 12 MP, 8 frames under -Xmx128m; raster 48000000 bytes, JPEG 4936498 bytes, largest reference region 147456 px, 106.6 s
 PASS: bicubic invariants, confidence weighting, raw cache exactness/cleanup, JPEG quality levels, lossless PNG
 SR analytic texture, bicubic MSE 12.284, reconstruction 1.561, coverage 1.000
 PASS: integrated tiled SR 512x384, 1.000 tile coverage
 PASS: RGB pyramid identity, invalid HDR, SR reconstruction and native fallback
-Java 0.209 s
-C++ JNI 0.138 s
+Java 0.242 s
+C++ JNI 0.173 s
 PASS: native C++ registration parity (-2542787993755176695)
 
-Constrained 12 MP test during development, before final minor cache/UI refinements:
-PASS: 12 MP, 8 frames under -Xmx128m; raster 48000000 bytes, JPEG 4936498 bytes, largest reference region 147456 px, 104.2 s
-The native parity suite includes 32,000 bicubic coordinates, bit-exact against Java.
-Java Android sources parsed with JDK 17 (37 files), syntax only.
+Final focused regression: SmartCaptureTest (including bounded adaptive night curve) and AdvancedEngineTest (SR and fallback) PASS. Final JNI parity: 200000 coordinates, hash -7652374652784141535, Java 0.252 s / C++ JNI 0.146 s on desktop; not a controlled speed benchmark. Java syntax parsed: 39 files. XML resources well formed.
 
-Real archive replays, desktop CPU/JNI, no Android acquisition or GPU; timings overlap other jobs and must not be compared to phone timing:
-SR
-3000x4000; 8/8 accepted; mean weight 7.5587; decode 1.50s; fusion 40.94s; encode 1.36s; total 43.79s
-Registration: C++ JNI; SR applied: false; tile coverage 0.000
-SR reason: insufficient_global_phase_diversity; tile: 512; pilot: 0/0
-previewRegistration: 1.817 s
-regionDecode: 5.675 s
-alignment: 22.488 s
-accumulation: 7.309 s
-development: 3.464 s
-rasterWrite: 0.147 s
-CPU
-3000x4000; 8/8 accepted; mean weight 7.0010; decode 2.21s; fusion 61.74s; encode 1.46s; total 65.40s
-Registration: C++ JNI; SR applied: false; tile coverage 0.000
-SR reason: not_requested; tile: 512; pilot: 0/0
-previewRegistration: 2.539 s
-regionDecode: 8.461 s
-alignment: 26.885 s
-accumulation: 7.352 s
-development: 16.288 s
-rasterWrite: 0.169 s
-HDR
-3000x4000; 8/8 accepted; mean weight 6.8571; decode 2.24s; fusion 33.47s; encode 1.47s; total 37.19s
-Registration: C++ JNI; SR applied: false; tile coverage 0.000
-SR reason: not_requested; tile: 512; pilot: 0/0
-previewRegistration: 2.281 s
-regionDecode: 4.376 s
-alignment: 9.085 s
-accumulation: 14.061 s
-development: 3.513 s
-rasterWrite: 0.114 s
+Real burst replay (015332_523, 8 frames, desktop JNI, adaptive night inactive):
+6000x8000; 8/8 accepted; mean weight 7.3003; decode 1.82s; fusion 72.89s; encode 5.24s; total 79.95s
+Registration: C++ JNI; SR applied: true; tile coverage 1.000
+SR reason: applied; tile: 512; pilot: 2/3
+previewRegistration: 2.172 s
+regionDecode: 5.485 s
+alignment: 20.403 s
+fineAlignment: 7.089 s
+coordinateMap: 12.815 s
+resampling: 0.000 s
+accumulation: 5.867 s
+development: 38.732 s
+rasterWrite: 0.180 s
 
-Android SDK/NDK build, actual UI, ARM/NEON and GLES on phone not tested in this session.
+SR coverage is an algorithmic support metric, not independently measured optical detail. The equal-scale crops show only modest visual differences.
+Android APK compilation, device UI/accessibility, driver ISO behavior and ARM64 NEON/GPU still require on-device verification. The final optional tone path was tested synthetically, not validated on a real dark scene. NV21, dynamic in-burst stop and GPU end-to-end are not implemented.

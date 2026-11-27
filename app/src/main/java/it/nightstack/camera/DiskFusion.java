@@ -7,7 +7,7 @@ import java.util.function.*;
 /** Full-resolution tiled fusion. Source regions are decoded on demand; output is a disk RGB raster. */
 public final class DiskFusion {
     public interface Source {int width();int height();int[] read(int x,int y,int w,int h)throws IOException;int[] preview(int w,int h)throws IOException;}
-    public static final class Timing {public long previewRegistration,regionDecode,alignment,accumulation,development,rasterWrite;public long confidenceSum,confidenceCount,nativeWarpTiles;public double meanConfidence(){return confidenceCount==0?Double.NaN:confidenceSum/(255.0*confidenceCount);}public long total(){return previewRegistration+regionDecode+alignment+accumulation+development+rasterWrite;}}
+    public static final class Timing {public long previewRegistration,regionDecode,alignment,accumulation,development,rasterWrite;public long fineAlignment,coordinateMap,resampling;public long confidenceSum,confidenceCount,nativeWarpTiles;public double meanConfidence(){return confidenceCount==0?Double.NaN:confidenceSum/(255.0*confidenceCount);}public long total(){return previewRegistration+regionDecode+alignment+accumulation+development+rasterWrite;}}
     public static final class Result {public final Timing timing;public final int width,height,accepted,bracketed;public final boolean superApplied;public final double superCoverage;public final double meanWeight;public final int tile,srPilotPasses,srPilotSamples;public final String srReason;public final int[] acceptedIndices;public final CoverageGrid coverage;Result(int w,int h,int a,int b,double weight,int[] indices,CoverageGrid coverage,Timing timing,boolean sr,double srCoverage,int tile,String srReason,int pilotPasses,int pilotSamples){this.tile=tile;this.srReason=srReason;this.srPilotPasses=pilotPasses;this.srPilotSamples=pilotSamples;this.superApplied=sr;this.superCoverage=srCoverage;this.timing=timing;width=w;height=h;accepted=a;bracketed=b;meanWeight=weight;acceptedIndices=indices;this.coverage=coverage;}}
     private static final int HALO=64;
     private static int clamp(int n,int a,int b){return Math.max(a,Math.min(b,n));}
@@ -21,16 +21,16 @@ public final class DiskFusion {
         if(sources.isEmpty()||sources.size()!=evs.size()||tile<128||tile%128!=0)throw new IllegalArgumentException();
         Runnable check=()->{if(cancelled.getAsBoolean())throw new java.util.concurrent.CancellationException();};
         Timing timing=new Timing();long phase=System.nanoTime();check.run();Source ref=sources.get(0);int w=ref.width(),h=ref.height();double scale=Math.min(1,1024.0/Math.max(w,h));int pw=Math.max(32,(int)Math.round(w*scale)),ph=Math.max(32,(int)Math.round(h*scale));
-        Fusion.Options opts=new Fusion.Options(options.sharp,options.noise,options.hdr,options.ghost,options.best,options.rotation,false,options.multiBand);
+        Fusion.Options opts=new Fusion.Options(options.sharp,options.noise,options.hdr,options.ghost,options.best,options.rotation,false,options.multiBand,options.adaptiveNight,options.nightIso,options.nightExposure);
         Fusion registration=new Fusion(ref.preview(pw,ph),pw,ph,mode,opts);registration.setCancellation(cancelled);
         ArrayList<Source> accepted=new ArrayList<>();ArrayList<Integer> indices=new ArrayList<>();indices.add(0);ArrayList<Fusion.Registration> maps=new ArrayList<>();
         for(int i=1;i<sources.size();i++){check.run();Source src=sources.get(i);if(src.width()!=w||src.height()!=h)throw new IOException("Dimensioni JPEG incoerenti");if(registration.add(src.preview(pw,ph),evs.get(i))){accepted.add(src);indices.add(i);maps.add(registration.registration());}}
-        int median=registration.median(),bracketed=registration.bracketed();byte[] correction=registration.hdrCorrection();registration=null;timing.previewRegistration=System.nanoTime()-phase;
+        int median=registration.median(),bracketed=registration.bracketed(),p95=options.adaptiveNight?registration.percentile95():-1;byte[] correction=registration.hdrCorrection();registration=null;timing.previewRegistration=System.nanoTime()-phase;
         // SR requires genuine fractional diversity before allocating a candidate raster.
         int phases=1;for(Fusion.Registration m:maps){double px=(pw-1)*.5,py=(ph-1)*.5;double dx=(m.x(px,py)-px)*w/pw,dy=(m.y(px,py)-py)*h/ph;phases|=1<<(Math.floorMod((int)Math.round(dx*2),2)+2*Math.floorMod((int)Math.round(dy*2),2));}
         boolean srRequested=mode==Fusion.Mode.DETAIL&&options.superResolution;
-        boolean trySr=srRequested&&accepted.size()>=3&&Integer.bitCount(phases)>=3&&w<=32767&&h<=32767;
-        String srReason=!srRequested?"not_requested":accepted.size()<3?"insufficient_frames":Integer.bitCount(phases)<3?"insufficient_global_phase_diversity":w>32767||h>32767?"dimensions_exceed_jpeg_limit":"candidate";
+        boolean trySr=srRequested&&accepted.size()>=3&&w<=32767&&h<=32767;
+        String srReason=!srRequested?"not_requested":accepted.size()<3?"insufficient_frames":w>32767||h>32767?"dimensions_exceed_jpeg_limit":"candidate";
         int pilotPasses=0,pilotSamples=0;
         if(trySr){
             // Check native-pixel observations before allocating 2x raster or shrinking tiles.
@@ -41,14 +41,16 @@ public final class DiskFusion {
                 for(int j=0;j<accepted.size();j++)warp(accepted.get(j),maps.get(j),l,t,tw,th,pw,ph,base,check,timing,pilot);
                 phase=System.nanoTime();if(pilot.preflight(check)>=.60)pilotPasses++;pilotSamples++;timing.development+=System.nanoTime()-phase;
             }
-            if(pilotPasses<2){trySr=false;srReason="insufficient_local_pilot_support";}
+            if(pilotPasses<2){trySr=false;srReason=Integer.bitCount(phases)<3?"insufficient_global_phase_diversity":"insufficient_local_pilot_support";}
         }
-        if(trySr)tile=Math.min(tile,128);
+        // SR needs four high-resolution float planes and per-frame observations.
+        // Keep the regular tile if possible; shrink only for an admitted SR job.
+        if(trySr){Runtime rt=Runtime.getRuntime();long free=rt.maxMemory()-(rt.totalMemory()-rt.freeMemory())-40*1048576L;int safe=0;for(int n:new int[]{512,256,128})if(n<=tile&&free>=(long)(n+2*HALO)*(n+2*HALO)*(200+4L*sources.size())+8*1048576L){safe=n;break;}if(safe==0){trySr=false;srReason="insufficient_sr_memory";}else tile=safe;}
         File srRaster=new File(raster.getParentFile(),raster.getName()+".sr");double srArea=0;
         int total=((w+tile-1)/tile)*((h+tile-1)/tile),done=0;double sumWeight=0;CoverageGrid coverage=stages==null?null:new CoverageGrid(w,h);
         try(RandomAccessFile out=new RandomAccessFile(raster,"rw");RandomAccessFile srOut=trySr?new RandomAccessFile(srRaster,"rw"):null){out.setLength((long)w*h*4);if(srOut!=null)srOut.setLength((long)w*h*16);byte[] line=new byte[tile*8];
             for(int y=0;y<h;y+=tile)for(int x=0;x<w;x+=tile){check.run();int cw=Math.min(tile,w-x),ch=Math.min(tile,h-y),l=Math.max(0,x-HALO),t=Math.max(0,y-HALO),r=Math.min(w,x+cw+HALO),b=Math.min(h,y+ch+HALO),tw=r-l,th=b-t;
-                phase=System.nanoTime();int[] base=ref.read(l,t,tw,th);timing.regionDecode+=System.nanoTime()-phase;phase=System.nanoTime();Fusion f=new Fusion(base,tw,th,mode,opts);f.setAccelerator(accelerator);if((mode==Fusion.Mode.NIGHT||mode==Fusion.Mode.DETAIL)&&options.multiBand&&!Boolean.getBoolean("nightstack.disableBands"))f.enableTemporalBands(); MultiscaleExposure exposure=mode==Fusion.Mode.HDR&&bracketed>0&&options.hdr>0?new MultiscaleExposure(base,tw,th,check):null;DiskSuperResolution sr=trySr?new DiskSuperResolution(base,tw,th):null;f.setCancellation(cancelled);f.globalTone(median,bracketed);timing.accumulation+=System.nanoTime()-phase;
+                phase=System.nanoTime();int[] base=ref.read(l,t,tw,th);timing.regionDecode+=System.nanoTime()-phase;phase=System.nanoTime();Fusion f=new Fusion(base,tw,th,mode,opts);f.setAccelerator(accelerator);if((mode==Fusion.Mode.NIGHT||mode==Fusion.Mode.DETAIL)&&options.multiBand&&!Boolean.getBoolean("nightstack.disableBands"))f.enableTemporalBands(); MultiscaleExposure exposure=mode==Fusion.Mode.HDR&&bracketed>0&&options.hdr>0?new MultiscaleExposure(base,tw,th,check):null;DiskSuperResolution sr=trySr?new DiskSuperResolution(base,tw,th):null;f.setCancellation(cancelled);f.globalTone(median,bracketed,p95);timing.accumulation+=System.nanoTime()-phase;
                 for(int j=0;j<accepted.size();j++){check.run();Fusion.Registration m=maps.get(j);Warp aligned=warp(accepted.get(j),m,l,t,tw,th,pw,ph,mode==Fusion.Mode.HDR?null:base,check,timing,sr);phase=System.nanoTime();f.addRegistered(aligned.pixels,m.ev(),aligned.confidence);if(exposure!=null)exposure.add(aligned.pixels,m.ev(),check);timing.accumulation+=System.nanoTime()-phase;}
                 sumWeight+=f.meanWeight(x-l,y-t,cw,ch)*cw*ch;if(coverage!=null)coverage.add(f,x,y,x-l,y-t,cw,ch);
                 phase=System.nanoTime();final int xx0=x,yy0=y;int[] pixels=f.finish(null,stages==null?null:(stage,p,ww,hh)->stages.write(stage,p,ww,hh,xx0,yy0,xx0-l,yy0-t,cw,ch,w,h));boolean pyramid=exposure!=null&&exposure.blend(pixels,options.hdr,check);
@@ -70,8 +72,9 @@ public final class DiskFusion {
         for(int yy:new int[]{t,t+h-1})for(int xx:new int[]{l,l+w-1}){double a=(xx+.5)/sx-.5,b=(yy+.5)/sy-.5;double x=(m.x(a,b)+.5)*sx-.5,y=(m.y(a,b)+.5)*sy-.5;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
         int a=clamp((int)Math.floor(minX-24*sx)-2,0,src.width()),b=clamp((int)Math.floor(minY-24*sy)-2,0,src.height()),c=clamp((int)Math.ceil(maxX+24*sx)+3,0,src.width()),d=clamp((int)Math.ceil(maxY+24*sy)+3,0,src.height());
         int[] out=new int[w*h];Arrays.fill(out,-1);if(c<=a||d<=b){timing.alignment+=System.nanoTime()-phase;return new Warp(out,null);}int rw=c-a,rh=d-b;timing.alignment+=System.nanoTime()-phase;phase=System.nanoTime();int[] raw=src.read(a,b,rw,rh);timing.regionDecode+=System.nanoTime()-phase;phase=System.nanoTime();
-        FineTileAlignment fine=null;
+        long fineStart=System.nanoTime();FineTileAlignment fine=null;
         if(reference!=null&&Math.max(sx,sy)>1.5){byte[] luma=new byte[raw.length];for(int i=0;i<raw.length;i++)luma[i]=(byte)NoiseMap.luma(raw[i]);ThreadLocal<double[]> position=ThreadLocal.withInitial(()->new double[2]);fine=new FineTileAlignment(reference,w,h,l,t,(xx,yy)->{double px=(l+xx+.5)/sx-.5,py=(t+yy+.5)/sy-.5;double[] pos=position.get();m.map(px,py,pos);return sampleLuma(luma,rw,rh,(pos[0]+.5)*sx-.5-a,(pos[1]+.5)*sy-.5-b);},check);}
+        timing.fineAlignment+=System.nanoTime()-fineStart;long mapStart=System.nanoTime();
         final FineTileAlignment field=fine;byte[] confidence=field==null?null:new byte[w*h];int[] observations=sr==null?null:new int[w*h];
         final Runtime runtime=Runtime.getRuntime();
         final long freeHeap=runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory());
@@ -79,7 +82,9 @@ public final class DiskFusion {
         final double[] ux=nativeWarp?new double[w*h]:null,vy=nativeWarp?new double[w*h]:null;
         ParallelBands.sum(w,h,(start,end)->{double[] pos=new double[2];for(int y=start;y<end;y++){check.run();for(int x=0;x<w;x++){double xx=l+x,yy=t+y,dx=field==null?0:field.x(xx,yy),dy=field==null?0:field.y(xx,yy),px=(xx+dx+.5)/sx-.5,py=(yy+dy+.5)/sy-.5;int i=y*w+x;m.map(px,py,pos);double u=(pos[0]+.5)*sx-.5-a,v=(pos[1]+.5)*sy-.5-b;if(nativeWarp){ux[i]=u;vy[i]=v;}else out[i]=CubicSample.sample(raw,rw,rh,u,v);float conf=field==null?1:field.confidence(xx,yy);if(confidence!=null)confidence[i]=(byte)Math.round(255*conf);
             if(observations!=null&&out[i]>=0&&conf>=.55&&Math.abs(NoiseMap.luma(out[i])-NoiseMap.luma(reference[i]))<=22){int ix=(int)Math.round(u),iy=(int)Math.round(v);if(ix>=0&&iy>=0&&ix<rw&&iy<rh){double du=ix-u,dv=iy-v,ox=m.cos*du+m.sin*dv*sx/sy,oy=-m.sin*du*sy/sx+m.cos*dv;observations[i]=DiskSuperResolution.observation(NoiseMap.luma(raw[iy*rw+ix]),ox,oy,Math.round(conf*127));}}}}return 0;});
+        timing.coordinateMap+=System.nanoTime()-mapStart;long sampleStart=System.nanoTime();
         if(nativeWarp){check.run();if(NativeRegistration.resample(raw,rw,rh,ux,vy,out))timing.nativeWarpTiles++;else ParallelBands.sum(w,h,(start,end)->{for(int y=start;y<end;y++){check.run();for(int x=0;x<w;x++){int i=y*w+x;out[i]=CubicSample.sample(raw,rw,rh,ux[i],vy[i]);}}return 0;});check.run();}
+        timing.resampling+=System.nanoTime()-sampleStart;
         if(sr!=null)sr.add(observations);
         if(confidence!=null)for(int i=0;i<confidence.length;i+=16)if(out[i]>=0){timing.confidenceSum+=confidence[i]&255;timing.confidenceCount++;}
         timing.alignment+=System.nanoTime()-phase;return new Warp(out,confidence);
