@@ -1,5 +1,22 @@
 # Changelog NightStack
 
+## 0.17.0 – Camera2 Computational Engine
+
+- Camera2 YUV preferenziale per la fotocamera principale, handoff esclusivo con anteprima Camera1, fallback singolo e diagnostica.
+- Esposizione manuale adattiva Notte entro gli intervalli dichiarati, controllo metadati, AF/AWB preliminari e filtro distanza di fuoco, ISP HIGH_QUALITY / EDGE OFF se dichiarati.
+- Precisione Notte Camera2: somme pesate int32 con campioni lineari 16 bit, denoise pre-tone e curva interpolata a virgola mobile; nessuna libreria nuova.
+- Export NV21 diretto, metadati individuali e replay Camera2; nuovi test della policy, stride e precisione.
+- VersionCode 18; applicationId e firma invariati. Limiti: nessuna anteprima Camera2 continua, HDR/SR Camera1, massimo 12 frame, niente nuova accelerazione NEON. Android build e test telefono ancora necessari.
+
+## 0.16.0 – Night Engine Pro
+
+- Nuovo sviluppo Notte condiviso RAM/cache: curva globale P50/P95, correzione tint limitata, denoise prima e dopo tone mapping, filtro cromatico a raggio 8, shrinkage luma locale, contrasto e sharpening adattivi.
+- Stima empirica della varianza dei residui nelle tessere allineate; non è un modello RAW calibrato.
+- Sblocco iniziale AE/AWB e stabilizzazione euristica dell’anteprima con timeout; rispetto dell’EV manuale, diagnostica AE ed EXIF.
+- Test sintetici mirati alla curva, colore, geometria e regressione; replay delle due raffiche reali.
+- UI Pareto invariata, nessuna nuova libreria, nessuna Camera2. VersionCode 17, firma e applicationId invariati.
+- Rimangono da verificare esposizione su dispositivo, equivalenza qualitativa con GCam Go, prestazioni Android, fusione temporale ulteriormente adattiva e nuova accelerazione nativa.
+
 ## 0.15.0 – Pareto Edition
 
 - Auto, Notte e HDR in primo piano; Dettaglio e Anti-rumore nel Laboratorio.

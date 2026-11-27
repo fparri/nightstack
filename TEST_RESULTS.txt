@@ -1,8 +1,6 @@
-NightStack 0.15.0 — Pareto Edition
-Desktop x86-64, OpenJDK 21 (javac --release 17), C++17/JNI.
-Command: NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=large bash tests/run.sh
-Exit code: 0.
+NightStack 0.17.0 — TEST RESULTS
 
+Suite JVM + C++ JNI: exit 0.
 NATURAL maximum artificial tile-boundary jump: 0
 NIGHT maximum artificial tile-boundary jump: 0
 HDR maximum artificial tile-boundary jump: 1
@@ -21,6 +19,10 @@ PASS: identical output with 1 and 4 available processors
 PASS: native resolution policy, 8 EXIF orientations, region geometry, pan bounds, anchored zoom
 PASS: adaptive capture, EV bounds, preview fallback, raster selection/budget
 PASS: Pareto scene, profiles, legacy modes, manual overrides and automatic frame planning
+PASS: Camera2 exposure caps, actual metadata, focus drift and cache preflight
+PASS: NV21 size, planar/strided rows, offsets, bounds, metadata verdict, histogram, capability checks
+PASS: exact 16-bit weighted sums and fractional pre-tone, mean 80.03
+PASS: Night curve monotonic, endpoints, bright identity, neutral tint guard; synthetic dark mean 17.70 -> 74.11
 Texture amplitude old 0.829 / new 0.894
 PASS: flat MSE 57.73 -> 21.35; textured region old 23.85 / new 39.65
 PASS: texture-gated residual alignment
@@ -28,7 +30,6 @@ PASS: all 3 tiled stage JPEGs, mean frame weight 1.98
 PASS: tiled fusion 513x387, 3 frames, JPEG decoded, MSE 2.089
 PASS: tiled HDR recognizes exposure variation and writes full raster
 PASS: cache budget and cancellation
-PASS: 12 MP, 8 frames under -Xmx128m; raster 48000000 bytes, JPEG 4936498 bytes, largest reference region 147456 px, 52.1 s
 PASS: bicubic invariants, confidence weighting, raw cache exactness/cleanup, JPEG quality levels, lossless PNG
 SR analytic texture, bicubic MSE 12.284, reconstruction 1.561, coverage 1.000
 PASS: integrated tiled SR 512x384, 1.000 tile coverage
@@ -36,22 +37,27 @@ PASS: SR factor 5 -> 320x240
 PASS: SR factor 6 -> 384x288
 PASS: SR factor 0 -> 512x384
 PASS: RGB pyramid identity, invalid HDR, SR reconstruction and native fallback
-Java 0.161 s
-C++ JNI 0.140 s
+Java 0.194 s
+C++ JNI 0.166 s
 PASS: native C++ registration parity (-5819352739633246281)
-Java: 3 accepted, 0 native warps, 2.052 s alignment
-C++ JNI: 3 accepted, 96 native warps, 1.781 s alignment
+Java: 3 accepted, 0 native warps, 2.297 s alignment
+C++ JNI: 3 accepted, 96 native warps, 1.886 s alignment
 PASS: complete native warp parity (88a2aa25c51066aebb16f4ff3260b34dc677207a2e66b8a74aed2549e603f4c6)
 
-PASS: Replay della raffica NV21 reale 20261127_114306_743 con impostazioni del report,
-720x960, 8/8 fotogrammi, FULL range, C++ JNI, 2,68 s desktop.
-SHA-256 del JPEG identico al replay 0.14.0:
-fd3bbcf90020c2b424d56569058b22979db0424e41601ceeee63112765899609
-Il replay verifica il core con parametri fissi; non simula la UI o la pianificazione Auto Android.
-PASS: parsing sintattico di 56 file Java (non compilazione Android) e parsing di 22 XML.
+Replay desktop, benchmark Camera2Lab_20261127_151037_399.zip, burst frames 1–5 (focus distance 0; last three excluded due to 3.63–4.32 diopters). Actual input 4000x3000 NV21, FULL, rotation 90, sharp 45, noise 60, no SR/GPU/bands, preciseNight true.
+3000x4000; 5/5 accepted; mean weight 3.7443; decode 0.35s; fusion 24.45s; encode 1.05s; total 25.86s
+Registration: C++ JNI; SR applied: false; tile coverage 0.000
+SR reason: not_requested; tile: 512; pilot: 0/0
+previewRegistration: 1.112 s
+regionDecode: 1.061 s
+alignment: 6.799 s
+fineAlignment: 3.525 s
+coordinateMap: 0.000 s
+resampling: 3.225 s
+accumulation: 3.157 s
+development: 12.126 s
+rasterWrite: 0.153 s
+nativeWarpTiles: 192
 
-NON VERIFICATO: APK Android, lint, UI effettiva, migrazione SharedPreferences su telefono,
-prestazioni ARM64, nuova modalità Auto su smartphone, NV21 ad alta risoluzione.
-Nessun nuovo kernel C++/NEON/GPU, nessuna misura della riduzione dei tempi Android.
-Obiettivi di 30 secondi, qualità ottica, riprogettazione completa dei package e ulteriori
-ottimizzazioni di allineamento/fusione restano parte delle prossime fasi.
+PIL grayscale mean 75.64, median 76, p95 147, fraction below 16 6.99%. Previous 0.16 replay used 8 frames: mean 72.62; not an isolated algorithm comparison.
+Java parser: 47 app source files. XML parser: 22 files. Android SDK not available; no APK compilation, no Android Camera2 integration/lifecycle verification, no ARM NEON verification. Desktop replay uses heap up to 1 GiB; 12 MP precise path on 128 MiB not yet tested.

@@ -1,4 +1,4 @@
-# UI: checklist di collaudo 0.15.0
+# UI: checklist di collaudo 0.16.0
 
 - Prima installazione: Auto, resa Equilibrata, fotogrammi Auto; verificare scatto.
 - Aggiornamento: preferenze manuali, risoluzione JPEG, GPU e benchmark conservati.

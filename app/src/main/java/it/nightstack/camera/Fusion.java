@@ -8,11 +8,15 @@ public final class Fusion {
     private final int[] ref, thumb;
     private final short[] r,g,b;
     private final byte[] n;
+    private final int[] sumR,sumG,sumB;
+    private static final int[] LINEAR16=new int[256];
+    private static final float[] SRGB16=new float[65536];
+    static {for(int i=0;i<256;i++){double x=i/255.0;LINEAR16[i]=(int)Math.round(65535*(x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4)));}for(int i=0;i<65536;i++){double x=i/65535.0;SRGB16[i]=(float)(255*(x<=.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-.055));}}
     public enum Mode { NATURAL, NIGHT, HDR, DETAIL, DENOISE }
     private final Mode mode;
     public static final class Options {
         public final int sharp,noise,hdr,ghost,srScaleQuarter;
-        public final boolean best,rotation,superResolution,multiBand,adaptiveNight; public final int nightIso; public final double nightExposure;
+        public final boolean best,rotation,superResolution,multiBand,adaptiveNight,highPrecision; public final int nightIso; public final double nightExposure;
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution){this(sharp,noise,hdr,ghost,best,rotation,superResolution,true);}
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand){
             this(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,false,0,0);
@@ -21,14 +25,20 @@ public final class Fusion {
             this(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,8);
         }
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand,boolean adaptiveNight,int nightIso,double nightExposure,int scaleQuarter){
+            this(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,scaleQuarter,false);
+        }
+        private Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand,boolean adaptiveNight,int nightIso,double nightExposure,int scaleQuarter,boolean highPrecision){
+            this.highPrecision=highPrecision;
             this.srScaleQuarter=scaleQuarter==0||scaleQuarter==5||scaleQuarter==6?scaleQuarter:8;
             this.adaptiveNight=adaptiveNight;this.nightIso=Math.max(0,nightIso);this.nightExposure=Double.isFinite(nightExposure)?Math.max(0,nightExposure):0;this.multiBand=multiBand;this.sharp=clamp(sharp,0,100);this.noise=clamp(noise,0,100);this.hdr=clamp(hdr,0,100);this.ghost=clamp(ghost,0,100);this.best=best;this.rotation=rotation;this.superResolution=superResolution;
         }
+        public Options preciseNight(){return new Options(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,srScaleQuarter,true);}
         public static Options defaults(){return new Options(35,50,65,70,true,true,false);}
     }
     private final Options options;
     private final double refSharp;
     private final NoiseMap noiseMap;
+    private final NightDevelop.Noise nightNoise=new NightDevelop.Noise();
     private final DirectionMap directions;
     private LocalAlignment localAlignment;
     private Registration registration;
@@ -42,6 +52,9 @@ public final class Fusion {
     private boolean prealigned;
     private byte[] registrationConfidence;
     private int globalMedian=-1,globalBrackets=-1,globalP95=-1;
+    private double globalTint=Double.NaN;
+    public double nightTint(){return NightDevelop.tint(ref,median(),percentile95());}
+    public void globalNightTint(double tint){globalTint=tint;}
     /** Coordinate mapping in registration image pixels, reference -> source. */
     public static final class Registration {
         final double dx,dy,cos,sin,ev; final int w,h; final LocalAlignment local;
@@ -60,7 +73,7 @@ public final class Fusion {
     public static double nightGain(int median,int p95,int iso,double exposure,boolean adaptive){double base=Math.max(1.0,Math.min(2.8,Math.pow(85.0/Math.max(12,median),0.85)));if(!adaptive||iso<=0||!Double.isFinite(exposure)||exposure<=0)return base;double dark=Math.max(0,Math.min(1,(50-median)/42.0));double quality=1/(1+Math.max(0,Math.log(iso/800.0)/Math.log(2))*.28);double shutter=Math.max(.45,Math.min(1,exposure*30));double extra=dark*quality*shutter*.40;double limit=3.6-Math.max(0,Math.min(1,(p95-180)/65.0))*1.0;return Math.max(1,Math.min(limit,base*(1+extra)));}
     /** Prewarped RGB tile; -1 is an invalid sample, valid samples are 24-bit RGB. */
     public boolean addRegistered(int[] pixels,double ev){return addRegistered(pixels,ev,null);}
-    public boolean addRegistered(int[] pixels,double ev,byte[] confidence){if(pixels.length!=ref.length||(confidence!=null&&confidence.length!=ref.length))throw new IllegalArgumentException();prealigned=true;localAlignment=null;registrationConfidence=confidence;try{boolean ok=addWeighted(pixels,new Transform(0,0,0),ev,mode==Mode.HDR?normalization(ev):null,mode==Mode.HDR);if(ok&&temporalBands!=null)temporalBands.add(pixels,confidence,this::checkCancelled);return ok;}finally{prealigned=false;registrationConfidence=null;}}
+    public boolean addRegistered(int[] pixels,double ev,byte[] confidence){if(pixels.length!=ref.length||(confidence!=null&&confidence.length!=ref.length))throw new IllegalArgumentException();prealigned=true;localAlignment=null;registrationConfidence=confidence;try{boolean ok=addWeighted(pixels,new Transform(0,0,0),ev,mode==Mode.HDR?normalization(ev):null,mode==Mode.HDR);if(ok&&mode==Mode.NIGHT)nightNoise.observe(ref,pixels,confidence,w,h);if(ok&&temporalBands!=null)temporalBands.add(pixels,confidence,this::checkCancelled);return ok;}finally{prealigned=false;registrationConfidence=null;}}
     public int[] finishTile(){return finish(null);}
     /** Global, low-resolution HDR correction map, shared by all output tiles. */
     public byte[] hdrCorrection(){if(exposureGuide==null||bracketed==0)return null;int[] before=finishHdr(),after=before.clone();exposureGuide.apply(after,options.hdr,this::checkCancelled);byte[] map=new byte[before.length];for(int i=0;i<map.length;i++)map[i]=(byte)(lum(after[i])-lum(before[i]));return map;}
@@ -124,7 +137,8 @@ public final class Fusion {
         step=Math.max(1,(Math.max(w,h)+191)/192); tw=w/step; th=h/step;
         thumb=thumbnail(first); int size=w*h;
         r=new short[size]; g=new short[size]; b=new short[size]; n=new byte[size];
-        for(int i=0;i<size;i++){int p=ref[i];r[i]=(short)LINEAR[(p>>16)&255];g[i]=(short)LINEAR[(p>>8)&255];b[i]=(short)LINEAR[p&255];n[i]=15;if(mode==Mode.HDR){r[i]=(short)((r[i]&65535)/4);g[i]=(short)((g[i]&65535)/4);b[i]=(short)((b[i]&65535)/4);n[i]=(byte)hdrWeight(p);}}
+        boolean precise=mode==Mode.NIGHT&&options.highPrecision;sumR=precise?new int[size]:null;sumG=precise?new int[size]:null;sumB=precise?new int[size]:null;
+        for(int i=0;i<size;i++){int p=ref[i];r[i]=(short)LINEAR[(p>>16)&255];g[i]=(short)LINEAR[(p>>8)&255];b[i]=(short)LINEAR[p&255];n[i]=15;if(precise){sumR[i]=15*LINEAR16[(p>>16)&255];sumG[i]=15*LINEAR16[(p>>8)&255];sumB[i]=15*LINEAR16[p&255];}if(mode==Mode.HDR){r[i]=(short)((r[i]&65535)/4);g[i]=(short)((g[i]&65535)/4);b[i]=(short)((b[i]&65535)/4);n[i]=(byte)hdrWeight(p);}}
         exposureGuide=mode==Mode.HDR?new ExposureGuide(w,h):null;
         if(exposureGuide!=null)exposureGuide.add((x,y)->ref[y*w+x],(x,y)->ref[y*w+x],null,this::checkCancelled);
         if(mode==Mode.DETAIL&&options.superResolution&&(long)w*h<=3000000){drizzle=new Drizzle(w,h);drizzle.add(first,new Transform(0,0,0),first,options.ghost);}
@@ -275,7 +289,7 @@ public final class Fusion {
         double scale=hdr?Math.pow(2,-ev)/4:1;
         int[] rad=new int[256],matchLut=new int[256];double strict=options.ghost/100.0;
         for(int i=0;i<256;i++){rad[i]=clamp((int)Math.round(LINEAR[i]*scale),0,4095);matchLut[i]=(int)Math.round(255*(1-ramp(i,18-10*strict,95-55*strict)));}
-        int result=accelerator!=null&&prealigned&&!hdr?accelerator.add(w,h,ref,frame,r,g,b,n,registrationConfidence,noiseMap,directions,rad,matchLut,SRGB,this::checkCancelled):-1;
+        int result=sumR==null&&accelerator!=null&&prealigned&&!hdr?accelerator.add(w,h,ref,frame,r,g,b,n,registrationConfidence,noiseMap,directions,rad,matchLut,SRGB,this::checkCancelled):-1;
         int added=result>=0?result:ParallelBands.sum(w,h,(start,end)->accumulateBand(frame,t,ev,lut,hdr,rad,matchLut,start,end));
         if(added==0)return false;accepted++;if(hdr&&Math.abs(ev)>=.25)bracketed++;return true;
     }
@@ -301,9 +315,12 @@ public final class Fusion {
                 // A bounded running-estimate gate rejects transient outliers without replacing the reference guard.
                 if(!hdr&&old>=30){int estimate=(77*SRGB[r[i]&65535]+150*SRGB[g[i]&65535]+29*SRGB[b[i]&65535])>>8;int delta=Math.abs(lum(p)-estimate);double limit=Math.max(12,4*noiseMap.at(x,y)+6);if(delta>limit)weight=(int)Math.round(weight*Math.max(0,1-(delta-limit)/(2*limit)));}
                 if(weight==0)continue;weight=Math.min(weight,255-old);if(weight<=0)continue;int total=old+weight;
-                r[i]=(short)(((r[i]&65535)*old+rad[(p>>16)&255]*weight+total/2)/total);
+                if(sumR!=null){sumR[i]+=LINEAR16[(p>>16)&255]*weight;sumG[i]+=LINEAR16[(p>>8)&255]*weight;sumB[i]+=LINEAR16[p&255]*weight;
+                    // 12-bit view for the existing robust motion gate only; exact sums are retained.
+                    int d=16*total;r[i]=(short)Math.min(4095,(sumR[i]+d/2)/d);g[i]=(short)Math.min(4095,(sumG[i]+d/2)/d);b[i]=(short)Math.min(4095,(sumB[i]+d/2)/d);
+                }else{r[i]=(short)(((r[i]&65535)*old+rad[(p>>16)&255]*weight+total/2)/total);
                 g[i]=(short)(((g[i]&65535)*old+rad[(p>>8)&255]*weight+total/2)/total);
-                b[i]=(short)(((b[i]&65535)*old+rad[p&255]*weight+total/2)/total);
+                b[i]=(short)(((b[i]&65535)*old+rad[p&255]*weight+total/2)/total);}
                 n[i]=(byte)total;added++;
             }
             if(y+1<end){int[] tmp=prev;prev=cur;cur=next;next=tmp;tmp=pixels;pixels=ahead;ahead=tmp;alignedRow(frame,t,Math.min(y+2,h-1),ahead);residualRow(ahead,lut,Math.min(y+2,h-1),next,hdr);}
@@ -349,6 +366,7 @@ public final class Fusion {
     public int[] finish(Developer developer){return finish(developer,null);}
     public double meanWeight(int left,int top,int width,int height){long sum=0;for(int y=top;y<top+height;y++)for(int x=left;x<left+width;x++)sum+=n[y*w+x]&255;return sum/(15.0*width*height);}
     public int[] finish(Developer developer,StageSink stages){
+        if(mode==Mode.NIGHT&&!Boolean.getBoolean("nightstack.legacyNight"))return finishNight(stages);
         if(stages!=null&&mode==Mode.NIGHT)stages.stage(0,finish(false),w,h);
         int[] out=mode==Mode.HDR?finishHdr():finish(mode==Mode.NIGHT);
         if((mode==Mode.NIGHT||mode==Mode.DETAIL)&&drizzle==null){int[] curve=new int[256];int[] t=tone(mode==Mode.NIGHT);for(int i=0;i<256;i++)curve[i]=t[LINEAR[i]];FrequencyDevelop.apply(out,ref,w,h,curve,noiseMap,options.sharp,mode==Mode.NIGHT,this::checkCancelled);}
@@ -363,6 +381,29 @@ public final class Fusion {
             if(stages!=null)stages.stage(2,out,ow,oh);
             if(sharp>0)TextureDevelop.sharpen(out,ow,oh,sharp,this::checkCancelled);
         }
+        return out;
+    }
+    private int[] finishNight(StageSink stages){
+        int[] out=finish(false);
+        if(stages!=null)stages.stage(0,out,w,h);
+        int sceneMedian=globalMedian>=0?globalMedian:median();
+        int[] curve=NightDevelop.curve(sceneMedian,globalP95>=0?globalP95:percentile95(),options.nightIso,options.nightExposure,options.adaptiveNight);
+        double tint=Double.isFinite(globalTint)?globalTint:nightTint();
+        if(stages!=null){int[] preview=out.clone();NightDevelop.tone(preview,w,h,curve,tint,this::checkCancelled);stages.stage(1,preview,w,h);}
+        if(sumR!=null&&temporalBands==null){
+            float[] rr=new float[out.length],gg=new float[out.length],bb=new float[out.length];
+            for(int i=0;i<out.length;i++){if(i%w==0)checkCancelled();int k=n[i]&255;rr[i]=SRGB16[(sumR[i]+k/2)/k];gg[i]=SRGB16[(sumG[i]+k/2)/k];bb[i]=SRGB16[(sumB[i]+k/2)/k];}
+            NightDevelop.preciseTone(out,rr,gg,bb,w,h,curve,tint,options.noise,nightNoise.fit(),meanWeight(0,0,w,h),this::checkCancelled);
+        }else{NightDevelop.denoise(out,w,h,options.noise,nightNoise.fit(),meanWeight(0,0,w,h),this::checkCancelled);
+        NightDevelop.chroma(out,w,h,options.noise,this::checkCancelled);
+        NightDevelop.tone(out,w,h,curve,tint,this::checkCancelled);}
+        // Moderate multiscale Wiener-like cleanup after the strong nonlinear lift.
+        if(options.noise>0)TextureDevelop.denoise(out,w,h,options.noise*2/3,this::checkCancelled);
+        NightDevelop.luma(out,w,h,options.noise,sceneMedian,this::checkCancelled);
+        if(stages!=null)stages.stage(2,out,w,h);
+        NightDevelop.contrast(out,w,h,options.sharp,this::checkCancelled);
+        int sharp=sceneMedian<30?options.sharp*2/3:options.sharp;
+        if(sharp>0)TextureDevelop.sharpen(out,w,h,sharp,this::checkCancelled);
         return out;
     }
     private int[] finishHdr(){
