@@ -9,7 +9,7 @@ final class CaptureSettings {
     final boolean lockFocus,lockWhite,keepOriginal,gpuEnabled,benchmarkEnabled,benchmarkLossless,smartFrames,adaptiveHdr;
     final int engineMode,cacheMiB,jpegQuality,cacheMode;
     private CaptureSettings(SharedPreferences p,boolean superAllowed){
-        options=new Fusion.Options(p.getInt("sharp",35),p.getInt("noise",50),p.getInt("hdr",65),p.getInt("ghost",70),p.getBoolean("best",true),p.getBoolean("rotation",true),superAllowed&&p.getBoolean("super",false),p.getBoolean("multiBand",false),p.getBoolean("adaptiveNight",false),0,0);
+        options=new Fusion.Options(p.getInt("sharp",35),p.getInt("noise",50),p.getInt("hdr",65),p.getInt("ghost",70),p.getBoolean("best",true),p.getBoolean("rotation",true),superAllowed&&p.getBoolean("super",false),p.getBoolean("multiBand",false),p.getBoolean("adaptiveNight",false),0,0,p.getInt("srScaleQuarter",8));
         lockFocus=p.getBoolean("focusLock",true);lockWhite=p.getBoolean("whiteLock",true);keepOriginal=p.getBoolean("original",true);
         gpuEnabled=p.getBoolean("gpu",false);benchmarkEnabled=p.getBoolean("benchmark",false);benchmarkLossless=p.getBoolean("benchmarkLossless",false);
         smartFrames=p.getBoolean("smartFrames",false);adaptiveHdr=p.getBoolean("adaptiveHdr",false);

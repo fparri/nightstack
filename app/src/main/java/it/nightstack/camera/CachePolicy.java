@@ -10,7 +10,7 @@ public final class CachePolicy {
     public static boolean useRaster(int mode,int w,int h,int tile){
         if(mode==1||tile<=0)return false;
         long regions=((w+tile-1L)/tile)*((h+tile-1L)/tile);
-        return mode==2||regions>=12;
+        return mode==2||regions>=8;
     }
     public static int rasterBandPixels(int w,int h,long heap,long used){
         long pixels=(long)w*h,free=Math.max(0,heap-used-48*MIB);

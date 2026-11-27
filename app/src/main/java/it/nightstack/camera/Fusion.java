@@ -11,13 +11,17 @@ public final class Fusion {
     public enum Mode { NATURAL, NIGHT, HDR, DETAIL, DENOISE }
     private final Mode mode;
     public static final class Options {
-        public final int sharp,noise,hdr,ghost;
+        public final int sharp,noise,hdr,ghost,srScaleQuarter;
         public final boolean best,rotation,superResolution,multiBand,adaptiveNight; public final int nightIso; public final double nightExposure;
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution){this(sharp,noise,hdr,ghost,best,rotation,superResolution,true);}
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand){
             this(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,false,0,0);
         }
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand,boolean adaptiveNight,int nightIso,double nightExposure){
+            this(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,8);
+        }
+        public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand,boolean adaptiveNight,int nightIso,double nightExposure,int scaleQuarter){
+            this.srScaleQuarter=scaleQuarter==0||scaleQuarter==5||scaleQuarter==6?scaleQuarter:8;
             this.adaptiveNight=adaptiveNight;this.nightIso=Math.max(0,nightIso);this.nightExposure=Double.isFinite(nightExposure)?Math.max(0,nightExposure):0;this.multiBand=multiBand;this.sharp=clamp(sharp,0,100);this.noise=clamp(noise,0,100);this.hdr=clamp(hdr,0,100);this.ghost=clamp(ghost,0,100);this.best=best;this.rotation=rotation;this.superResolution=superResolution;
         }
         public static Options defaults(){return new Options(35,50,65,70,true,true,false);}
@@ -145,6 +149,8 @@ public final class Fusion {
             cost+=Math.min(55,Math.abs(d))+Math.min(35,Math.abs(gx))+Math.min(35,Math.abs(gy));count++;
         }return count==0?Double.POSITIVE_INFINITY:(double)cost/count;
     }
+    private static int medianOf(int[] values){int[] hist=new int[256];for(int v:values)hist[clamp(v,0,255)]++;int n=0;for(int i=0;i<256;i++){n+=hist[i];if(n>values.length/2)return i;}return 127;}
+    private int[] mtb(int[] raw,int range,int margin){int ma=medianOf(thumb),mb=medianOf(raw),bx=0,by=0;double best=Double.POSITIVE_INFINITY;for(int y=-range;y<=range;y++){checkCancelled();for(int x=-range;x<=range;x++){int valid=0,errors=0;for(int yy=margin;yy<th-margin;yy+=3)for(int xx=margin;xx<tw-margin;xx+=3){int a=thumb[yy*tw+xx]-ma,b=raw[(yy+y)*tw+xx+x]-mb;if(Math.abs(a)<=4||Math.abs(b)<=4)continue;valid++;if((a<0)!=(b<0))errors++;}if(valid<40)continue;double cost=errors/(double)valid+.0008*(Math.abs(x)+Math.abs(y));if(cost<best){best=cost;bx=x;by=y;}}}return new int[]{bx,by};}
     private double fineScore(int[] a,int dx,int dy,int margin,int[] lut){
         long cost=0;int count=0;int stride=Math.max(3,Math.max(w,h)/240);
         for(int y=margin;y<h-margin;y+=stride)for(int x=margin;x<w-margin;x+=stride){cost+=Math.min(60,Math.abs(lum(ref[y*w+x])-normalizedLum(a[(y+dy)*w+x+dx],lut)));count++;}
@@ -174,6 +180,7 @@ public final class Fusion {
         for(int y=-range;y<=range;y++){checkCancelled();for(int x=-range;x<=range;x++){
             double s=score(t,x,y,margin)+0.008*(Math.abs(x)+Math.abs(y)); if(s<best){best=s;bx=x;by=y;}
         }}
+        if(mode==Mode.HDR&&Math.abs(requestedEv)>=.25){int[] candidate=mtb(thumbnail(frame),range,margin);double alternate=score(t,candidate[0],candidate[1],margin)+.008*(Math.abs(candidate[0])+Math.abs(candidate[1]));if(alternate<=best+6&&fineScore(frame,candidate[0]*step,candidate[1]*step,(range+2)*step,lut)+.2<fineScore(frame,bx*step,by*step,(range+2)*step,lut)){best=alternate;bx=candidate[0];by=candidate[1];}}
         if(!Double.isFinite(best)||best>48)return false;
         int dx=bx*step,dy=by*step, fx=dx,fy=dy;
         int m=(range+2)*step; double fine=fineScore(frame,dx,dy,m,lut);
@@ -382,7 +389,7 @@ public final class Fusion {
         if(globalMedian>=0)median=globalMedian;
         double gain=night?nightGain(median,options.adaptiveNight?(globalP95>=0?globalP95:percentile95()):0,options.nightIso,options.nightExposure,options.adaptiveNight):1.0;
         int[] tone=new int[4096];
-        for(int i=0;i<tone.length;i++){double v=i/4095.0;v=gain*v/(1+(gain-1)*v);double s=v<=0.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-0.055;tone[i]=Math.max(0,Math.min(255,(int)Math.round(s*255)));}
+        for(int i=0;i<tone.length;i++){double v=i/4095.0;v=gain*v/(1+(gain-1)*v);if(night&&options.adaptiveNight&&options.nightIso>0&&options.nightExposure>0&&gain>1.01){double lift=Math.max(0,Math.min(.035,(gain-1)*.017));v=Math.max(0,Math.min(1,v+lift*4*v*(1-v)*(1-v)));}double s=v<=0.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-0.055;tone[i]=Math.max(0,Math.min(255,(int)Math.round(s*255)));}
         return tone;
     }
     public int[] finish(boolean night){int[] tone=tone(night);int[] out=new int[ref.length];byte[] neutral=temporalBands==null?null:new byte[ref.length];

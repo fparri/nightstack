@@ -1,5 +1,13 @@
 # NightStack – Changelog
 
+## 0.13.0 – Smart Capture & Native Performance
+- Pannello Pro non oscurante, controlli immediati in italiano, icone native; scena driver e diagnostica dei parametri.
+- NV21 esplicito con conversione RGB diretta, cache raw e replay; copia JPEG solo per riferimento o benchmark.
+- Ricampionamento JNI anche in SR, back-projection 2× in C++, fattori 1,25×/1,5×/2×/auto su cache; fallback Java e nativo.
+- Arresto adattivo prudenziale, raster preferenziale, candidato MTB per HDR, protezione texture e curva Notte sperimentali.
+- GPU riutilizza riferimento, tabelle e stato all'interno della tessera; resta readback per frame e fallback CPU.
+- Non collaudati su Android: pannello, NV21, scene, GPU e ARM64; coda concorrente e pipeline GPU completa rimandate.
+
 ## 0.12.0 – Professional Camera
 - Native vector icon toolbar, compact mode selector, circular shutter, Pro controls.
 - Driver-declared ISO, EV, zoom, camera selection and focus; optional preview histogram, zebra, peaking, level and grid; last-photo thumbnail.

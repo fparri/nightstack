@@ -1,4 +1,4 @@
-# UI: checklist di collaudo 0.12.0
+# UI: checklist di collaudo 0.13.0
 
 Ispirata ai criteri Android/Material 3, con sole Views native (nessuna libreria Material). Non costituisce certificazione di conformità.
 
@@ -17,3 +17,8 @@ Ispirata ai criteri Android/Material 3, con sole Views native (nessuna libreria 
 - [ ] Confirm SR and spatial denoise controls are disabled in incompatible modes.
 
 Riferimenti ufficiali: https://developer.android.com/design/ui/mobile/guides/layout-and-content/edge-to-edge ; https://developer.android.com/develop/adaptive-apps/quality-guidelines/adaptive-app-quality/tier-2 ; https://developer.android.com/design/ui/mobile/guides/layout-and-content/grids-and-units .
+
+- Aprire Pro: nessun oscuramento, chiusura con icona/back/tocco esterno, scorrimento con font grandi.
+- Fuoco, EV e scena: verificare applicazione immediata e rifiuto del driver; griglia/istogramma/peaking/zebra/livella visibili mentre Pro è aperto.
+- Rapida NV21: verificare risoluzione dichiarata, orientamento, annullamento, ritorno JPEG; non disponibile in HDR/SR.
+- Fattori SR: 1,25×, 1,5×, 2×, auto; verificare motivo fallback e dimensioni finali.

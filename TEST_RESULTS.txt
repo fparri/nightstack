@@ -1,6 +1,6 @@
-NightStack 0.12.0 — verification summary (desktop, not Android)
+NightStack 0.13.0 — verifiche desktop
 
-Full JVM/JNI suite (after initial 0.12 changes, before final optional tone and SR budget refinements):
+Suite JVM/JNI breve (esito positivo):
 NATURAL maximum artificial tile-boundary jump: 0
 NIGHT maximum artificial tile-boundary jump: 0
 HDR maximum artificial tile-boundary jump: 1
@@ -25,30 +25,50 @@ PASS: all 3 tiled stage JPEGs, mean frame weight 1.98
 PASS: tiled fusion 513x387, 3 frames, JPEG decoded, MSE 2.089
 PASS: tiled HDR recognizes exposure variation and writes full raster
 PASS: cache budget and cancellation
-PASS: 12 MP, 8 frames under -Xmx128m; raster 48000000 bytes, JPEG 4936498 bytes, largest reference region 147456 px, 106.6 s
 PASS: bicubic invariants, confidence weighting, raw cache exactness/cleanup, JPEG quality levels, lossless PNG
 SR analytic texture, bicubic MSE 12.284, reconstruction 1.561, coverage 1.000
 PASS: integrated tiled SR 512x384, 1.000 tile coverage
+PASS: SR factor 5 -> 320x240
+PASS: SR factor 6 -> 384x288
+PASS: SR factor 0 -> 512x384
 PASS: RGB pyramid identity, invalid HDR, SR reconstruction and native fallback
-Java 0.242 s
-C++ JNI 0.173 s
-PASS: native C++ registration parity (-2542787993755176695)
+Java 0.908 s
+C++ JNI 1.041 s
+PASS: native C++ registration parity (-5819352739633246281)
 
-Final focused regression: SmartCaptureTest (including bounded adaptive night curve) and AdvancedEngineTest (SR and fallback) PASS. Final JNI parity: 200000 coordinates, hash -7652374652784141535, Java 0.252 s / C++ JNI 0.146 s on desktop; not a controlled speed benchmark. Java syntax parsed: 39 files. XML resources well formed.
+Test esteso di memoria (esito positivo del singolo test; la suite estesa si è interrotta dopo questo test mentre veniva aggiornato lo script; suite breve finale passata separatamente):
+PASS: 12 MP, 8 frames under -Xmx128m; raster 48000000 bytes, JPEG 4936498 bytes, largest reference region 147456 px, 174.1 s
 
-Real burst replay (015332_523, 8 frames, desktop JNI, adaptive night inactive):
-6000x8000; 8/8 accepted; mean weight 7.3003; decode 1.82s; fusion 72.89s; encode 5.24s; total 79.95s
+Replay della stessa raffica reale 20261127_022921_139, desktop x86-64, impostazioni equivalenti tranne SR; singole esecuzioni, non benchmark controllato.
+SR 2x:
+6000x8000; 8/8 accepted; mean weight 7.2174; decode 2.79s; fusion 89.58s; encode 5.43s; total 97.80s
 Registration: C++ JNI; SR applied: true; tile coverage 1.000
-SR reason: applied; tile: 512; pilot: 2/3
-previewRegistration: 2.172 s
-regionDecode: 5.485 s
-alignment: 20.403 s
-fineAlignment: 7.089 s
-coordinateMap: 12.815 s
-resampling: 0.000 s
-accumulation: 5.867 s
-development: 38.732 s
-rasterWrite: 0.180 s
+SR reason: applied; tile: 512; pilot: 3/3
+previewRegistration: 2.270 s
+regionDecode: 7.504 s
+alignment: 28.801 s
+fineAlignment: 9.602 s
+coordinateMap: 7.839 s
+resampling: 6.362 s
+accumulation: 7.831 s
+development: 42.920 s
+rasterWrite: 0.195 s
+nativeWarpTiles: 357
 
-SR coverage is an algorithmic support metric, not independently measured optical detail. The equal-scale crops show only modest visual differences.
-Android APK compilation, device UI/accessibility, driver ISO behavior and ARM64 NEON/GPU still require on-device verification. The final optional tone path was tested synthetically, not validated on a real dark scene. NV21, dynamic in-burst stop and GPU end-to-end are not implemented.
+Senza SR:
+3000x4000; 8/8 accepted; mean weight 7.2174; decode 2.00s; fusion 38.14s; encode 1.43s; total 41.57s
+Registration: C++ JNI; SR applied: false; tile coverage 0.000
+SR reason: not_requested; tile: 512; pilot: 0/0
+previewRegistration: 2.324 s
+regionDecode: 5.989 s
+alignment: 19.168 s
+fineAlignment: 7.799 s
+coordinateMap: 6.249 s
+resampling: 4.782 s
+accumulation: 6.615 s
+development: 3.779 s
+rasterWrite: 0.225 s
+nativeWarpTiles: 336
+
+Controlli statici: sintassi 52 sorgenti Java e struttura XML 22 file; non equivalgono a compilazione Android.
+Non verificati: APK, Android UI/Camera1 NV21, GPU mobile, percorso ARM64 NEON. La raccolta SR resta in Java, proiezione iterativa nativa solo 2x, GPU con readback per frame. Non implementata coda concorrente.

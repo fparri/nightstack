@@ -35,7 +35,7 @@ double cost(const int16_t* a,const int16_t* b,int w,int x,int y,double dx,double
     }return n<25?std::numeric_limits<double>::infinity():sum/n;
 }
 }
-extern "C" JNIEXPORT jint JNICALL Java_it_nightstack_camera_NativeRegistration_version(JNIEnv*,jclass){return 2;}
+extern "C" JNIEXPORT jint JNICALL Java_it_nightstack_camera_NativeRegistration_version(JNIEnv*,jclass){return 3;}
 extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistration_refine(JNIEnv* env,jclass,jshortArray ja,jshortArray jb,jint w,jint h,jint left,jint top,jint gx,jint gy,jint nx,jint ny,jfloatArray jdx,jfloatArray jdy,jfloatArray jc){
     const int64_t pixels=int64_t(w)*h,cells=int64_t(nx)*ny;
     if(w<1||h<1||nx<1||ny<1||pixels>2000000||cells>100000||env->GetArrayLength(ja)!=pixels||env->GetArrayLength(jb)!=pixels||env->GetArrayLength(jdx)!=cells||env->GetArrayLength(jdy)!=cells||env->GetArrayLength(jc)!=cells)return JNI_FALSE;
@@ -89,4 +89,15 @@ extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistrati
  const unsigned workers=n>=160000?std::max(1u,std::min(4u,std::thread::hardware_concurrency())):1u;
  auto band=[&](int a,int b){for(int i=a;i<b;++i)out[i]=cubicPixel(raw.data(),w,h,x[i],y[i]);};
  std::vector<std::thread> pool;try{for(unsigned k=1;k<workers;++k)pool.emplace_back(band,int(int64_t(n)*k/workers),int(int64_t(n)*(k+1)/workers));band(0,n/workers);}catch(...){for(auto &t:pool)if(t.joinable())t.join();return JNI_FALSE;}for(auto &t:pool)t.join();env->SetIntArrayRegion(jo,0,n,out.data());return env->ExceptionCheck()?JNI_FALSE:JNI_TRUE;}catch(...){return JNI_FALSE;}
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistration_projection(JNIEnv* e,jclass,jintArray ja,jint w,jint h,jfloatArray je,jfloatArray js,jfloatArray jw){
+ const int64_t p=int64_t(w)*h,n=p*4;if(w<1||h<1||p>2000000||e->GetArrayLength(ja)!=p||e->GetArrayLength(js)!=n||e->GetArrayLength(jw)!=n||(je&&e->GetArrayLength(je)!=n))return JNI_FALSE;
+ jint* a=e->GetIntArrayElements(ja,nullptr);if(!a)return JNI_FALSE;
+ jfloat* est=je?e->GetFloatArrayElements(je,nullptr):nullptr;if(je&&!est){e->ReleaseIntArrayElements(ja,a,JNI_ABORT);return JNI_FALSE;}
+ jfloat* sum=e->GetFloatArrayElements(js,nullptr);jfloat* weight=sum?e->GetFloatArrayElements(jw,nullptr):nullptr;
+ if(!sum||!weight){if(sum)e->ReleaseFloatArrayElements(js,sum,JNI_ABORT);if(est)e->ReleaseFloatArrayElements(je,est,JNI_ABORT);e->ReleaseIntArrayElements(ja,a,JNI_ABORT);return JNI_FALSE;}
+ const int sw=2*w,sh=2*h;auto add=[&](int i,float k,float c,float v){float z=k*c;sum[i]+=z*v;weight[i]+=z;};
+ for(int y=0;y<h;y++)for(int x=0;x<w;x++){jint o=a[y*w+x];if(o>=0)continue;float sx=2*x+.5f+static_cast<int8_t>(uint32_t(o)>>8)/32.f,sy=2*y+.5f+static_cast<int8_t>(uint32_t(o)>>16)/32.f;int ix=int(std::floor(sx)),iy=int(std::floor(sy));if(ix<0||iy<0||ix+1>=sw||iy+1>=sh)continue;float u=sx-ix,v=sy-iy,k0=(1-u)*(1-v),k1=u*(1-v),k2=(1-u)*v,k3=u*v;int j=iy*sw+ix;float value=o&255;if(est)value-=k0*est[j]+k1*est[j+1]+k2*est[j+sw]+k3*est[j+sw+1];float c=((uint32_t(o)>>24)&127)/127.f;add(j,k0,c,value);add(j+1,k1,c,value);add(j+sw,k2,c,value);add(j+sw+1,k3,c,value);}
+ e->ReleaseFloatArrayElements(jw,weight,0);e->ReleaseFloatArrayElements(js,sum,0);if(est)e->ReleaseFloatArrayElements(je,est,JNI_ABORT);e->ReleaseIntArrayElements(ja,a,JNI_ABORT);return JNI_TRUE;
 }

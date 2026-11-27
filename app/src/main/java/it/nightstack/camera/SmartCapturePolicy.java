@@ -33,6 +33,13 @@ public final class SmartCapturePolicy {
         return maximum;
     }
 
+    /** Conservative early stop for well-lit, stable bursts only. Sharpness is a proxy,
+     * not a measured gain in SNR. Dark scenes, HDR and SR always keep the planned count. */
+    public static boolean stopEarly(Scene scene,Fusion.Mode mode,boolean sr,boolean stable,int movingWindows,double[] scores,int planned){
+        int n=scores.length;if(!scene.valid||scene.mean<75||scene.shadows>.35||mode==Fusion.Mode.HDR||sr||!stable||movingWindows>0||n<6||n>=planned)return false;
+        double lo=Double.POSITIVE_INFINITY,hi=0;for(int i=n-3;i<n;i++){double v=scores[i];if(!Double.isFinite(v)||v<.25)return false;lo=Math.min(lo,v);hi=Math.max(hi,v);}
+        return lo>=hi*.88;
+    }
     /** Keep at least one distinct step if the driver supports it. */
     public static int exposureOffset(Scene scene,boolean negative,int base,int min,int max,float evStep,boolean adaptive) {
         if(!Float.isFinite(evStep)||evStep<=0)return base;

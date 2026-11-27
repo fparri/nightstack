@@ -8,7 +8,7 @@ public final class NativeRegistration {
         try {
             if (!Boolean.getBoolean("nightstack.javaOnly")) {
                 System.loadLibrary("nightstack_native");
-                ok=version()==2;
+                ok=version()==3;
             }
         } catch (LinkageError | SecurityException ignored) { /* optional accelerator */ }
         AVAILABLE=ok;
@@ -22,6 +22,11 @@ public final class NativeRegistration {
     public static boolean resample(int[] raw,int w,int h,double[] x,double[] y,int[] output){
         if(!AVAILABLE)return false;
         try{return cubic(raw,w,h,x,y,output);}catch(LinkageError|OutOfMemoryError ignored){return false;}
+    }
+    private static native boolean projection(int[] observations,int w,int h,float[] estimate,float[] sums,float[] weights);
+    static boolean project(int[] observations,int w,int h,float[] estimate,float[] sums,float[] weights){
+        if(!AVAILABLE)return false;
+        try{return projection(observations,w,h,estimate,sums,weights);}catch(LinkageError|OutOfMemoryError ignored){return false;}
     }
     private static native boolean refine(short[] reference,short[] source,int w,int h,int left,int top,int gx,int gy,int nx,int ny,float[] dx,float[] dy,float[] confidence);
     static boolean run(short[] a,short[] b,int w,int h,int left,int top,int gx,int gy,int nx,int ny,float[] dx,float[] dy,float[] confidence){
