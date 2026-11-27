@@ -6,7 +6,7 @@ import java.util.ArrayList;
 /** One burst: immutable capture choices, runtime measurements and owned cache files. */
 final class CaptureSession {
         int total;final int plannedFrames,rotation,maxPixels;boolean adaptiveStop;String stopReason="planned_count"; final Fusion.Mode mode;
-        boolean rapid; String driverParameters="",driverScene="";
+        boolean rapid; Nv21Source.Range nvRange=Nv21Source.Range.FULL; String nvRangeReason="not_applicable"; int nvRangeMode; String driverParameters="",driverScene="";
         int exactWidth,exactHeight,tile; long cacheCap; boolean disk,benchmark,benchmarkLossless,decodedCacheRequested,decodedCacheUsed; long decodedCacheNanos; String driverCapabilities=""; String decodedCacheNote="",gpuTemporalNote=""; int gpuTemporalDispatches; long startNanos=System.nanoTime(); int jpegQuality=96; long acquisitionNanos,processingNanos,encodeNanos; DiskFusion.Timing timing; double superCoverage; String srReason="not_requested"; int srPilotPasses; int srPilotSamples;
         int baseEv,minEv,maxEv,selectedMaxFrames; boolean adaptiveHdr; SmartCapturePolicy.Scene scene; int thermalStart=-1,thermalEnd=-1;float evStep;boolean bracketAvailable,baseEvKnown,exifWarning,gpuRequested,gpuUsed;
         volatile boolean cancelled;

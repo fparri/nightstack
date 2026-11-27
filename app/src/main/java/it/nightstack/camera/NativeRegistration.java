@@ -8,7 +8,7 @@ public final class NativeRegistration {
         try {
             if (!Boolean.getBoolean("nightstack.javaOnly")) {
                 System.loadLibrary("nightstack_native");
-                ok=version()==3;
+                ok=version()==4;
             }
         } catch (LinkageError | SecurityException ignored) { /* optional accelerator */ }
         AVAILABLE=ok;
@@ -22,6 +22,11 @@ public final class NativeRegistration {
     public static boolean resample(int[] raw,int w,int h,double[] x,double[] y,int[] output){
         if(!AVAILABLE)return false;
         try{return cubic(raw,w,h,x,y,output);}catch(LinkageError|OutOfMemoryError ignored){return false;}
+    }
+    private static native boolean warpTile(int[] raw,int rw,int rh,int w,int h,int l,int t,int a,int b,double sx,double sy,double[] transform,int[] fineInfo,float[] fdx,float[] fdy,float[] fc,int[] coarseInfo,float[] cdx,float[] cdy,int[] out,byte[] conf);
+    static boolean warp(int[] raw,int rw,int rh,int w,int h,int l,int t,int a,int b,double sx,double sy,Fusion.Registration m,FineTileAlignment fine,int[] out,byte[] conf){
+        if(!AVAILABLE)return false;LocalAlignment coarse=m.local;
+        try{return warpTile(raw,rw,rh,w,h,l,t,a,b,sx,sy,new double[]{m.dx,m.dy,m.cos,m.sin,m.w,m.h},fine==null?null:new int[]{fine.nx,fine.ny,fine.gx,fine.gy},fine==null?null:fine.dx,fine==null?null:fine.dy,fine==null?null:fine.confidence,coarse==null?null:new int[]{coarse.nx,coarse.ny,coarse.cell},coarse==null?null:coarse.dx,coarse==null?null:coarse.dy,out,conf);}catch(LinkageError|OutOfMemoryError ignored){return false;}
     }
     private static native boolean projection(int[] observations,int w,int h,float[] estimate,float[] sums,float[] weights);
     static boolean project(int[] observations,int w,int h,float[] estimate,float[] sums,float[] weights){

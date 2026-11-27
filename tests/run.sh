@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-javac --release 17 -d "$TMP" app/src/main/java/it/nightstack/camera/{SmartCapturePolicy,Fusion,NoiseMap,ParallelBands,DirectionMap,LocalAlignment,AdaptiveDevelop,TextureDevelop,TemporalBands,FrequencyDevelop,ExposureGuide,MultiscaleExposure,MemoryBudget,ResolutionPolicy,CompareGeometry,CachePolicy,BenchmarkStages,CoverageGrid,FineTileAlignment,NativeRegistration,CubicSample,DecodedRasterSource,DiskSuperResolution,Nv21Source,DiskFusion,StreamingJpeg,StreamingPng}.java tests/FusionTest.java tests/Engine2Test.java tests/Engine3Test.java tests/ResolutionCompareTest.java tests/DiskFusionTest.java tests/TextureTest.java tests/RegistrationTest.java tests/AdvancedEngineTest.java tests/NativeParityTest.java tests/SmartCaptureTest.java
+javac --release 17 -d "$TMP" app/src/main/java/it/nightstack/camera/{SmartCapturePolicy,Fusion,NoiseMap,ParallelBands,DirectionMap,LocalAlignment,AdaptiveDevelop,TextureDevelop,TemporalBands,FrequencyDevelop,ExposureGuide,MultiscaleExposure,MemoryBudget,ResolutionPolicy,CompareGeometry,CachePolicy,BenchmarkStages,CoverageGrid,FineTileAlignment,NativeRegistration,CubicSample,DecodedRasterSource,DiskSuperResolution,Nv21Source,DiskFusion,StreamingJpeg,StreamingPng}.java tests/FusionTest.java tests/Engine2Test.java tests/Engine3Test.java tests/ResolutionCompareTest.java tests/DiskFusionTest.java tests/TextureTest.java tests/RegistrationTest.java tests/AdvancedEngineTest.java tests/NativeParityTest.java tests/SmartCaptureTest.java tests/WarpParityTest.java
 java -cp "$TMP" FusionTest
 java -Djava.awt.headless=true -cp "$TMP" Engine2Test "$@"
 ONE=$(java -XX:ActiveProcessorCount=1 -cp "$TMP" Engine3Test)
@@ -29,4 +29,8 @@ if [[ "${NIGHTSTACK_NATIVE_TEST:-0}" == 1 ]]; then
   CPP=$(java -Djava.library.path="$TMP" -cp "$TMP" NativeParityTest native)
   [[ "$JAVA" == "$CPP" ]] || { echo "Native parity mismatch: $JAVA / $CPP" >&2; exit 1; }
   echo "PASS: native C++ registration parity ($CPP)"
+  WJAVA=$(java -Xmx128m -Dnightstack.javaOnly=true -cp "$TMP" WarpParityTest)
+  WCPP=$(java -Xmx128m -Djava.library.path="$TMP" -cp "$TMP" WarpParityTest native)
+  [[ "$WJAVA" == "$WCPP" ]] || { echo "Native warp parity mismatch: $WJAVA / $WCPP" >&2; exit 1; }
+  echo "PASS: complete native warp parity ($WCPP)"
 fi

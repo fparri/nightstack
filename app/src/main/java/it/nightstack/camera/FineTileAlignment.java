@@ -3,7 +3,7 @@ package it.nightstack.camera;
  * once; robust matching then requires only cheap scalar interpolation. */
 public final class FineTileAlignment {
     private static final int CELL=32,R=12;
-    private final int nx,ny,gx,gy;private final float[] dx,dy,confidence;
+    final int nx,ny,gx,gy;final float[] dx,dy,confidence;
     public interface Sampler {int luma(double x,double y);}
     public FineTileAlignment(int[] ref,int w,int h,int left,int top,Sampler src,Runnable check){
         gx=left/CELL;gy=top/CELL;nx=(left+w-1)/CELL-gx+2;ny=(top+h-1)/CELL-gy+2;dx=new float[nx*ny];dy=new float[nx*ny];confidence=new float[nx*ny];java.util.Arrays.fill(confidence,1);

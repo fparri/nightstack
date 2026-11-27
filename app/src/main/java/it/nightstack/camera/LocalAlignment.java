@@ -4,7 +4,7 @@ package it.nightstack.camera;
  * Smooth confidence-weighted grid; ambiguous/flat patches keep global alignment. */
 public final class LocalAlignment {
     public interface Sampler { int sample(double x,double y); }
-    private final int nx,ny,cell;private final float[] dx,dy;
+    final int nx,ny,cell;final float[] dx,dy;
     public LocalAlignment(int[] ref,int w,int h,Sampler sampler,Runnable check){
         cell=Math.max(48,Math.max(w,h)/32);nx=(w+cell-1)/cell+1;ny=(h+cell-1)/cell+1;dx=new float[nx*ny];dy=new float[nx*ny];
         int radius=Math.min(24,cell/3),stride=Math.max(3,cell/14);

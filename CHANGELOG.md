@@ -1,4 +1,14 @@
-# NightStack – Changelog
+# Changelog NightStack
+
+## 0.14.0 – Unified Camera Experience
+
+- NV21: full/limited range con scelta automatica confrontata con JPEG Android, override manuale, range registrato nel report e nel replay; letture regionali dei file grezzi.
+- Selettore unificato Foto/Rapida e risoluzione; verifica delle dimensioni realmente applicate. Nessun fallback silenzioso.
+- Superfici secondarie a schermo intero con palette coerente: risoluzione, impostazioni (Foto/UI/Motore/Test), fotocamere, ultimo scatto, diagnostica e informazioni. Caratteristiche delle fotocamere memorizzate dopo apertura riuscita; nessuna classificazione ottica inventata.
+- JNI v4: generazione coordinate + bicubica in un unico passaggio per la fusione standard; percorso SR precedente mantenuto. Test di parità integrato.
+- SR: fino a sette regioni preliminari nei casi incerti, mantenendo la soglia di supporto e la verifica finale.
+- GPU completamente persistente, coda fotografica, ulteriore protezione texture e SR nativa end-to-end non completate.
+- VersionCode 15; package e firma invariati, Camera1 e zero dipendenze runtime esterne.
 
 ## 0.13.0 – Smart Capture & Native Performance
 - Pannello Pro non oscurante, controlli immediati in italiano, icone native; scena driver e diagnostica dei parametri.

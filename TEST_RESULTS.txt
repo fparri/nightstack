@@ -1,74 +1,13 @@
-NightStack 0.13.0 — verifiche desktop
+NightStack 0.14.0 — verifiche desktop (JDK 17, x86-64)
 
-Suite JVM/JNI breve (esito positivo):
-NATURAL maximum artificial tile-boundary jump: 0
-NIGHT maximum artificial tile-boundary jump: 0
-HDR maximum artificial tile-boundary jump: 1
-DETAIL maximum artificial tile-boundary jump: 0
-DENOISE maximum artificial tile-boundary jump: 0
-Rotation test: 0.762 -> 0.286 MSE
-PASS: SR phase diversity and no-upscale fallback; output 640 x 480
-PASS: anti-rumore MSE 5.09 -> 4.96; detail edge enhanced; HDR clipped highlights 255/255 -> 220/235; ignored EV detected.
-PASS: MSE 81.00 -> 5.09; 8 frames; night lift, moving object and invalid size checks passed.
-PASS: synthetic color RGB JPEG MSE 32.04 -> 8.90
-PASS: noise estimation and RGB denoise
-PASS: regional displacement recovery
-PASS: cancellation and memory budget
-PASS: 512k-pixel fusion and develop fallback; hash=-1543825461
-PASS: identical output with 1 and 4 available processors
-PASS: native resolution policy, 8 EXIF orientations, region geometry, pan bounds, anchored zoom
-PASS: adaptive capture, EV bounds, preview fallback, raster selection/budget
-Texture amplitude old 0.829 / new 0.894
-PASS: flat MSE 57.73 -> 21.35; textured region old 23.85 / new 39.65
-PASS: texture-gated residual alignment
-PASS: all 3 tiled stage JPEGs, mean frame weight 1.98
-PASS: tiled fusion 513x387, 3 frames, JPEG decoded, MSE 2.089
-PASS: tiled HDR recognizes exposure variation and writes full raster
-PASS: cache budget and cancellation
-PASS: bicubic invariants, confidence weighting, raw cache exactness/cleanup, JPEG quality levels, lossless PNG
-SR analytic texture, bicubic MSE 12.284, reconstruction 1.561, coverage 1.000
-PASS: integrated tiled SR 512x384, 1.000 tile coverage
-PASS: SR factor 5 -> 320x240
-PASS: SR factor 6 -> 384x288
-PASS: SR factor 0 -> 512x384
-PASS: RGB pyramid identity, invalid HDR, SR reconstruction and native fallback
-Java 0.908 s
-C++ JNI 1.041 s
-PASS: native C++ registration parity (-5819352739633246281)
+PASS: suite JVM ordinaria, test regressione fusione, HDR, SR 1,25/1,5/2x/Auto, comparatore, cache, JPEG e PNG.
+PASS: test sintetico 12 MP, 8 frame, JVM -Xmx128m (percorso Java): raster 48.000.000 byte, JPEG 4.936.498 byte, 54,9 s. Tempi desktop non controllati, non Android.
+PASS: JNI (C++17), parità registrazione, bicubica e proiezione SR.
+PASS: test specifico WarpParityTest, fusione 1800x1350 con tre frame, 96 warp nativi, SHA-256 raster identico Java/C++: 88a2aa25c51066aebb16f4ff3260b34dc677207a2e66b8a74aed2549e603f4c6.
+Tempi singole esecuzioni alignment: Java 2,597 s, C++ 1,796 s; non benchmark controllato né misura ARM64.
+PASS: calibrazione range NV21 su campioni sintetici, valori scuri preservati, lettura regionale/file e buffer identici su 4 rotazioni e 2 range (test mirati rieseguiti dopo le modifiche).
+PASS: replay della raffica reale 20261127_114306_743, 8/8 frame, 720x960, range FULL scelto automaticamente. JPEG identici Java/C++ (prima dell'ottimizzazione di lettura regionale, poi verificata con test di equivalenza): fd3bbcf90020c2b424d56569058b22979db0424e41601ceeee63112765899609.
+Luminanza digitale media JPEG originale elaborato 0.13: 22,095; 0.14: 40,213. Pixel con L<16: 54,705% -> 15,115%. Stessa raffica; non una nuova prova Android.
+PASS: parsing sintattico 54 file Java con JavacTask.parse (non type checking Android), 22 XML.
 
-Test esteso di memoria (esito positivo del singolo test; la suite estesa si è interrotta dopo questo test mentre veniva aggiornato lo script; suite breve finale passata separatamente):
-PASS: 12 MP, 8 frames under -Xmx128m; raster 48000000 bytes, JPEG 4936498 bytes, largest reference region 147456 px, 174.1 s
-
-Replay della stessa raffica reale 20261127_022921_139, desktop x86-64, impostazioni equivalenti tranne SR; singole esecuzioni, non benchmark controllato.
-SR 2x:
-6000x8000; 8/8 accepted; mean weight 7.2174; decode 2.79s; fusion 89.58s; encode 5.43s; total 97.80s
-Registration: C++ JNI; SR applied: true; tile coverage 1.000
-SR reason: applied; tile: 512; pilot: 3/3
-previewRegistration: 2.270 s
-regionDecode: 7.504 s
-alignment: 28.801 s
-fineAlignment: 9.602 s
-coordinateMap: 7.839 s
-resampling: 6.362 s
-accumulation: 7.831 s
-development: 42.920 s
-rasterWrite: 0.195 s
-nativeWarpTiles: 357
-
-Senza SR:
-3000x4000; 8/8 accepted; mean weight 7.2174; decode 2.00s; fusion 38.14s; encode 1.43s; total 41.57s
-Registration: C++ JNI; SR applied: false; tile coverage 0.000
-SR reason: not_requested; tile: 512; pilot: 0/0
-previewRegistration: 2.324 s
-regionDecode: 5.989 s
-alignment: 19.168 s
-fineAlignment: 7.799 s
-coordinateMap: 6.249 s
-resampling: 4.782 s
-accumulation: 6.615 s
-development: 3.779 s
-rasterWrite: 0.225 s
-nativeWarpTiles: 336
-
-Controlli statici: sintassi 52 sorgenti Java e struttura XML 22 file; non equivalgono a compilazione Android.
-Non verificati: APK, Android UI/Camera1 NV21, GPU mobile, percorso ARM64 NEON. La raccolta SR resta in Java, proiezione iterativa nativa solo 2x, GPU con readback per frame. Non implementata coda concorrente.
+NON VERIFICATO: compilazione APK, lint Android, UI effettiva, acquisizione NV21 a risoluzione superiore, calibrazione Android in tempo reale, performance ARM64, nuovo controllo SR sulle altre raffiche reali. GPU end-to-end e coda di elaborazione non implementate. I test desktop non sostituiscono il collaudo su dispositivo.

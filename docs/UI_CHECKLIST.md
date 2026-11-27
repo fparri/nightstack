@@ -1,4 +1,4 @@
-# UI: checklist di collaudo 0.13.0
+# UI: checklist di collaudo 0.14.0
 
 Ispirata ai criteri Android/Material 3, con sole Views native (nessuna libreria Material). Non costituisce certificazione di conformità.
 
@@ -22,3 +22,9 @@ Riferimenti ufficiali: https://developer.android.com/design/ui/mobile/guides/lay
 - Fuoco, EV e scena: verificare applicazione immediata e rifiuto del driver; griglia/istogramma/peaking/zebra/livella visibili mentre Pro è aperto.
 - Rapida NV21: verificare risoluzione dichiarata, orientamento, annullamento, ritorno JPEG; non disponibile in HDR/SR.
 - Fattori SR: 1,25×, 1,5×, 2×, auto; verificare motivo fallback e dimensioni finali.
+
+## 0.14.0
+- Toccare MP e verificare Foto (JPEG) / Rapida (NV21), valori effettivi e blocco scatto se il driver rifiuta formato/dimensioni.
+- Controllare ritorno alla Foto in HDR/SR; Test -> conversione NV21 Auto/Full/Limited.
+- Impostazioni a schermo intero: quattro schede, Salva/Ripristina/Chiudi, font grandi e ritorno alla fotocamera.
+- Analisi ultimo scatto: tempi reali e condivisione ZIP; caratteristiche fotocamera dopo apertura riuscita.

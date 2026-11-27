@@ -34,15 +34,19 @@ public final class DiskFusion {
         int pilotPasses=0,pilotSamples=0;int scaleQuarter=options.srScaleQuarter==0?8:options.srScaleQuarter;double pilotSupport=0;
         if(trySr){
             // Check native-pixel observations before allocating 2x raster or shrinking tiles.
-            for(double[] point:new double[][]{{.25,.25},{.5,.5},{.75,.75}}){
+            double[][] locations={{.25,.25},{.5,.5},{.75,.75},{.75,.25},{.25,.75},{.5,.15},{.5,.85}};
+            for(int pi=0;pi<locations.length;pi++){// Only spend extra work on an inconclusive diagonal sample.
+                if(pi==3&&(pilotPasses==0||pilotPasses==3))break;
+                double[] point=locations[pi];
                 check.run();int tw=Math.min(128,w),th=Math.min(128,h),l=clamp((int)(w*point[0])-tw/2,0,w-tw),t=clamp((int)(h*point[1])-th/2,0,h-th);
                 phase=System.nanoTime();int[] base=ref.read(l,t,tw,th);timing.regionDecode+=System.nanoTime()-phase;
                 DiskSuperResolution pilot=new DiskSuperResolution(base,tw,th,scaleQuarter);
                 for(int j=0;j<accepted.size();j++)warp(accepted.get(j),maps.get(j),l,t,tw,th,pw,ph,base,check,timing,pilot);
                 phase=System.nanoTime();double support=pilot.preflight(check);pilotSupport+=support;if(support>=.60)pilotPasses++;pilotSamples++;timing.development+=System.nanoTime()-phase;
             }
-            if(options.srScaleQuarter==0&&pilotPasses>=2)scaleQuarter=pilotPasses==3&&pilotSupport/3>=.85?8:pilotSupport/3>=.70?6:5;
-            if(pilotPasses<2){trySr=false;srReason=Integer.bitCount(phases)<3?"insufficient_global_phase_diversity":"insufficient_local_pilot_support";}
+            boolean passed=pilotPasses*3>=pilotSamples*2;
+            if(options.srScaleQuarter==0&&passed)scaleQuarter=pilotPasses==pilotSamples&&pilotSupport/pilotSamples>=.85?8:pilotSupport/pilotSamples>=.70?6:5;
+            if(!passed){trySr=false;srReason=Integer.bitCount(phases)<3?"insufficient_global_phase_diversity":"insufficient_local_pilot_support";}
         }
         // SR needs four high-resolution float planes and per-frame observations.
         // Keep the regular tile if possible; shrink only for an admitted SR job.
@@ -77,6 +81,8 @@ public final class DiskFusion {
         if(reference!=null&&Math.max(sx,sy)>1.5){byte[] luma=new byte[raw.length];for(int i=0;i<raw.length;i++)luma[i]=(byte)NoiseMap.luma(raw[i]);ThreadLocal<double[]> position=ThreadLocal.withInitial(()->new double[2]);fine=new FineTileAlignment(reference,w,h,l,t,(xx,yy)->{double px=(l+xx+.5)/sx-.5,py=(t+yy+.5)/sy-.5;double[] pos=position.get();m.map(px,py,pos);return sampleLuma(luma,rw,rh,(pos[0]+.5)*sx-.5-a,(pos[1]+.5)*sy-.5-b);},check);}
         timing.fineAlignment+=System.nanoTime()-fineStart;long mapStart=System.nanoTime();
         final FineTileAlignment field=fine;byte[] confidence=field==null?null:new byte[w*h];int[] observations=sr==null?null:new int[w*h];
+        // Standard fusion: generate the warp and resample in one native call, without per-pixel Java double arrays.
+        if(sr==null&&NativeRegistration.available()){check.run();long startNative=System.nanoTime();if(NativeRegistration.warp(raw,rw,rh,w,h,l,t,a,b,sx,sy,m,field,out,confidence)){check.run();timing.nativeWarpTiles++;timing.resampling+=System.nanoTime()-startNative;if(confidence!=null)for(int i=0;i<confidence.length;i+=16)if(out[i]>=0){timing.confidenceSum+=confidence[i]&255;timing.confidenceCount++;}timing.alignment+=System.nanoTime()-phase;return new Warp(out,confidence);}}
         final Runtime runtime=Runtime.getRuntime();
         final long freeHeap=runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory());
         final boolean nativeWarp=NativeRegistration.available()&&freeHeap>(long)w*h*16+32*1048576L;
