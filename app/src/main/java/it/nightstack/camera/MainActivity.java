@@ -16,6 +16,8 @@ import android.provider.MediaStore;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
+import static it.nightstack.camera.CameraUi.*;
+import it.nightstack.camera.CaptureSession.Shot;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
@@ -23,7 +25,7 @@ import java.util.concurrent.Executors;
 
 @SuppressWarnings("deprecation")
 public class MainActivity extends Activity implements TextureView.SurfaceTextureListener {
-    private static final int BG=0xff101418,PANEL=0xff242a32,INK=0xffeef2f7,MUTED=0xffbdc6d0,ACCENT=0xffb9dfff,ON_ACCENT=0xff123347;
+    private final CameraUi ui=new CameraUi(this);
     private static boolean cacheScavenged;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -42,16 +44,17 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     private int displayOrientation=90,deviceOrientation=0,selected=1,outputLimit=6000000,detailLimit=6000000;
     private boolean resumed=false,previewing=false;
     private OrientationEventListener orientation;
-    private Session active;
+    private CaptureSession active;
     private Uri lastUri,lastOriginal;
     private Fusion.Options options;
     private int jpegQuality=96;
-    private boolean decodedCacheEnabled=false,benchmarkLossless=false;
+    private int decodedCacheMode=0;
+    private boolean benchmarkLossless=false,smartFrames=false,adaptiveHdr=false;
     private boolean lockFocus=true,lockWhite=true,keepOriginal=false;
     private boolean superAllowed,gpuEnabled,benchmarkEnabled;
     private String lastDiagnostics="Nessuna analisi disponibile";
     private int engineMode=0,cacheMiB=1024; // Auto, RAM, Ibrido, Disco
-    private static final String[] ENGINE_NAMES={"Automatico","RAM – Prestazioni","Ibrido – RAM + cache","Disco – Massima risoluzione"};
+    
     private int srLimit=1000000,requestedWidth,requestedHeight;
     private android.app.Dialog comparisonDialog;
     private boolean loadingComparison;
@@ -60,27 +63,15 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     
     private GyroTracker gyro;
     
-    private static final class Shot {
-        final File file;final double ev,score;
-        Shot(File f,double ev,double score){this.file=f;this.ev=ev;this.score=score;}
+    private void loadOptions(){
+        CaptureSettings config=CaptureSettings.read(getPreferences(0),superAllowed);
+        options=config.options;benchmarkLossless=config.benchmarkLossless;smartFrames=config.smartFrames;adaptiveHdr=config.adaptiveHdr;
+        decodedCacheMode=config.cacheMode;jpegQuality=config.jpegQuality;lockFocus=config.lockFocus;lockWhite=config.lockWhite;keepOriginal=config.keepOriginal;
+        gpuEnabled=config.gpuEnabled;benchmarkEnabled=config.benchmarkEnabled;engineMode=config.engineMode;cacheMiB=config.cacheMiB;
+        lastDiagnostics=getPreferences(0).getString("lastDiagnostics","Nessuna analisi disponibile");
     }
-    private void loadOptions(){android.content.SharedPreferences p=getPreferences(0);benchmarkLossless=p.getBoolean("benchmarkLossless",false);decodedCacheEnabled=p.getBoolean("decodedCache",false);jpegQuality=Math.max(80,Math.min(99,p.getInt("jpegQuality",96)));options=new Fusion.Options(p.getInt("sharp",35),p.getInt("noise",50),p.getInt("hdr",65),p.getInt("ghost",70),p.getBoolean("best",true),p.getBoolean("rotation",true),superAllowed&&p.getBoolean("super",false),p.getBoolean("multiBand",false));lockFocus=p.getBoolean("focusLock",true);lockWhite=p.getBoolean("whiteLock",true);keepOriginal=p.getBoolean("original",true);gpuEnabled=p.getBoolean("gpu",false);benchmarkEnabled=p.getBoolean("benchmark",false);lastDiagnostics=p.getString("lastDiagnostics","Nessuna analisi disponibile");engineMode=Math.max(0,Math.min(3,p.getInt("engineMode",0)));cacheMiB=Math.max(512,Math.min(8192,p.getInt("cacheMiB",1024)));}
 
-    private static final class Session {
-        final int total,rotation,maxPixels; final Fusion.Mode mode;
-        int exactWidth,exactHeight,tile; long cacheCap; boolean disk,benchmark,benchmarkLossless,decodedCacheRequested,decodedCacheUsed; long decodedCacheNanos; String decodedCacheNote="",gpuTemporalNote=""; int gpuTemporalDispatches; long startNanos=System.nanoTime(); int jpegQuality=96; long acquisitionNanos,processingNanos,encodeNanos; DiskFusion.Timing timing; double superCoverage;
-        int baseEv,minEv,maxEv;float evStep;boolean bracketAvailable,baseEvKnown,exifWarning,gpuRequested,gpuUsed;
-        volatile boolean cancelled;
-        int captured,serial,movingWindows;
-        Fusion fusion; // accessed only on worker
-        final ArrayList<Shot> shots=new ArrayList<>();
-        final Fusion.Options options;final boolean lockFocus,lockWhite,keepOriginal;
-        boolean focusPending=false;String previousFocus;
-        File folder;
-        void cleanup(){for(Shot x:shots)x.file.delete();shots.clear();if(folder!=null){File[] files=folder.listFiles();if(files!=null)for(File f:files)f.delete();folder.delete();folder=null;}fusion=null;}
-        Session(int n,int rotation,Fusion.Mode mode,int maxPixels,Fusion.Options options,boolean af,boolean awb,boolean original){this.total=n;this.rotation=rotation;this.mode=mode;this.maxPixels=maxPixels;this.options=options;lockFocus=af;lockWhite=awb;keepOriginal=original;}
-    }
-    private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
+    private int dp(float v){return ui.dp(v);}
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         android.app.ActivityManager am=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
@@ -100,11 +91,11 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         orientation=new OrientationEventListener(this){@Override public void onOrientationChanged(int degrees){if(degrees!=ORIENTATION_UNKNOWN)deviceOrientation=((degrees+45)/90*90)%360;}};
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.CAMERA},11);
     }
-    private GradientDrawable shape(int color,float radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
-    private GradientDrawable outline(int color,int border,float radius){GradientDrawable d=shape(color,radius);d.setStroke(dp(1),border);return d;}
-    private android.graphics.drawable.RippleDrawable ripple(int color,float radius){return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x3888b9d4),shape(color,radius),shape(Color.WHITE,radius));}
-    private TextView text(String label,int sp,int color,boolean bold){TextView t=new TextView(this);t.setText(label);t.setTextSize(sp);t.setTextColor(color);t.setGravity(Gravity.CENTER);if(bold)t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));return t;}
-    private TextView button(String label,Runnable action){android.widget.Button t=new android.widget.Button(this);t.setText(label);t.setAllCaps(false);t.setTextSize(14);t.setTextColor(INK);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setStateListAnimator(null);t.setMinimumWidth(0);t.setMinWidth(0);t.setMinHeight(dp(48));t.setMinimumHeight(dp(48));t.setPadding(dp(10),dp(6),dp(10),dp(6));t.setBackground(ripple(PANEL,24));t.setClickable(true);t.setFocusable(true);t.setOnClickListener(v->action.run());return t;}
+    private GradientDrawable shape(int color,float radius){return ui.shape(color,radius);}
+    private GradientDrawable outline(int color,int border,float radius){return ui.outline(color,border,radius);}
+    private android.graphics.drawable.RippleDrawable ripple(int color,float radius){return ui.ripple(color,radius);}
+    private TextView text(String label,int sp,int color,boolean bold){return ui.text(label,sp,color,bold);}
+    private TextView button(String label,Runnable action){return ui.button(label,action);}
     private LinearLayout row(){LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.HORIZONTAL);r.setGravity(Gravity.CENTER_VERTICAL);return r;}
     private void weighted(LinearLayout r,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),0,dp(3),0);r.addView(v,p);}
     private void buildUi(){
@@ -132,10 +123,10 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         status=text("Avvio fotocamera…",15,INK,true);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);controls.addView(status,new LinearLayout.LayoutParams(-1,-2));
         detail=text("Tieni il telefono fermo durante la sequenza",12,MUTED,false);detail.setMinHeight(dp(34));controls.addView(detail,new LinearLayout.LayoutParams(-1,-2));
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(8);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));controls.addView(progress,new LinearLayout.LayoutParams(-1,dp(5)));progress.setVisibility(View.INVISIBLE);
-        LinearLayout modes=row(),moreModes=row();
-        for(int i=0;i<MODE_NAMES.length;i++){final int j=i;toneButtons[i]=button(MODE_NAMES[i],()->setMode(Fusion.Mode.values()[j]));toneButtons[i].setTextSize(13);toneButtons[i].setContentDescription(MODE_NAMES[i]+". "+MODE_HINTS[i]);weighted(i<3?modes:moreModes,toneButtons[i]);}
-        controls.addView(modes,new LinearLayout.LayoutParams(-1,-2));controls.addView(moreModes,new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout counts=row();String[] labels={"4 · Rapido","8 · Equilibrato","12 · Profondo"};for(int i=0;i<3;i++){final int j=i;countButtons[i]=button(labels[i],()->setCount(j));weighted(counts,countButtons[i]);}controls.addView(counts,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout modes=row();HorizontalScrollView modeScroll=new HorizontalScrollView(this);modeScroll.setHorizontalScrollBarEnabled(false);modeScroll.setFillViewport(true);modeScroll.addView(modes,new HorizontalScrollView.LayoutParams(-2,-2));
+        for(int i=0;i<MODE_NAMES.length;i++){final int j=i;toneButtons[i]=button(MODE_NAMES[i],()->setMode(Fusion.Mode.values()[j]));toneButtons[i].setTextSize(13);toneButtons[i].setContentDescription(MODE_NAMES[i]+". "+MODE_HINTS[i]);toneButtons[i].setMinWidth(dp(80));LinearLayout.LayoutParams chip=new LinearLayout.LayoutParams(-2,-2);chip.setMargins(dp(3),0,dp(3),0);modes.addView(toneButtons[i],chip);}
+        controls.addView(modeScroll,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout counts=row();String[] labels={"4 frame","8 frame","12 frame"};for(int i=0;i<3;i++){final int j=i;countButtons[i]=button(labels[i],()->setCount(j));countButtons[i].setContentDescription(labels[i]+" · "+new String[]{"Rapido","Equilibrato","Profondo"}[i]);weighted(counts,countButtons[i]);}controls.addView(counts,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout bottom=row();gallery=button("Ultima\nfoto",this::openLast);bottom.addView(gallery,new LinearLayout.LayoutParams(0,-2,1));
         FrameLayout shutterFrame=new FrameLayout(this);shutterFrame.setBackground(outline(BG,ACCENT,50));
         shutter=button("Scatta",this::startCapture);shutter.setTextColor(ON_ACCENT);shutter.setBackground(ripple(ACCENT,48));shutter.setContentDescription("Avvia scatto multifotogramma");FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(dp(72),dp(72),Gravity.CENTER);shutterFrame.addView(shutter,sp);
@@ -158,14 +149,14 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     private int manualBudget(){return memoryLimit(srActive()?srLimit:Integer.MAX_VALUE);}
     private long freeDisk(){return Math.max(0,getCacheDir().getUsableSpace()-64*CachePolicy.MIB);}
     private long usedHeap(){Runtime rt=Runtime.getRuntime();return rt.totalMemory()-rt.freeMemory();}
-    private int diskTile(){int n=CachePolicy.tile(Runtime.getRuntime().maxMemory(),usedHeap(),mode==Fusion.Mode.HDR);return srActive()?Math.min(n,128):engineMode==3?Math.min(n,256):n;}
+    private int diskTile(){int n=CachePolicy.tile(Runtime.getRuntime().maxMemory(),usedHeap(),mode==Fusion.Mode.HDR);return engineMode==3?Math.min(n,256):n;}
     private long srExtra(int w,int h){return srActive()?(long)w*h*32:0;}
     private long benchmarkExtra(int w,int h){return benchmarkEnabled?(long)w*h*(srActive()?100:24):0;}
     private boolean canDisk(int w,int h){long extra=benchmarkExtra(w,h);return engineMode!=1&&diskTile()>0&&(!srActive()||(w<=32767&&h<=32767))&&CachePolicy.fits(w,h,frameCounts[selected],Runtime.getRuntime().maxMemory(),usedHeap(),freeDisk()-extra-srExtra(w,h),cacheMiB*CachePolicy.MIB-extra-srExtra(w,h));}
     private boolean canRam(int w,int h){return engineMode<2&&ResolutionPolicy.fits(w,h,manualBudget())&&(!benchmarkEnabled||CachePolicy.estimate(w,h,frameCounts[selected])+benchmarkExtra(w,h)+srExtra(w,h)<=Math.min(freeDisk(),cacheMiB*CachePolicy.MIB));}
     private boolean availableSize(int w,int h){return canRam(w,h)||canDisk(w,h);}
     private String pathFor(int w,int h){return canRam(w,h)?"RAM":canDisk(w,h)?"cache · "+diskTile()+" px · stima "+((CachePolicy.estimate(w,h,frameCounts[selected])+benchmarkExtra(w,h)+srExtra(w,h))/CachePolicy.MIB)+" MiB":engineMode==1?"non disponibile · RAM":"non disponibile · stima cache "+((CachePolicy.estimate(w,h,frameCounts[selected])+benchmarkExtra(w,h)+srExtra(w,h))/CachePolicy.MIB)+" MiB";}
-    private String budgetInfo(){return "Heap massimo: "+Runtime.getRuntime().maxMemory()/CachePolicy.MIB+" MiB · usato: "+usedHeap()/CachePolicy.MIB+" MiB\nSpazio cache utilizzabile: "+freeDisk()/CachePolicy.MIB+" MiB · limite: "+cacheMiB+" MiB\nMotore: "+ENGINE_NAMES[engineMode]+" · tessera: "+diskTile()+" px";}
+    private String budgetInfo(){return "Heap massimo: "+Runtime.getRuntime().maxMemory()/CachePolicy.MIB+" MiB · usato: "+usedHeap()/CachePolicy.MIB+" MiB\nSpazio cache utilizzabile: "+freeDisk()/CachePolicy.MIB+" MiB · limite: "+cacheMiB+" MiB\nMotore: "+CaptureSettings.ENGINE_NAMES[engineMode]+" · tessera: "+diskTile()+" px";}
 
     private static String mp(int w,int h){return String.format(Locale.ITALY,"%.1f MP",ResolutionPolicy.pixels(w,h)/1e6);}
     private void showResolution(){
@@ -180,7 +171,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     private boolean requestedApplied(){return requestedWidth==0||(pictureSize!=null&&pictureSize.width==requestedWidth&&pictureSize.height==requestedHeight);}
     private String resolutionText(){return (requestedWidth==0?"Auto · ":requestedApplied()?"":"! ")+(pictureSize==null?"MP":mp(pictureSize.width,pictureSize.height));}
 
-    private void setMode(Fusion.Mode m){if(active!=null)return;boolean changeSize=(mode==Fusion.Mode.DETAIL)!=(m==Fusion.Mode.DETAIL);mode=m;getPreferences(0).edit().putInt("mode",m.ordinal()).apply();if(changeSize&&camera!=null){releaseCamera();openCamera();}if(previewing&&requestedApplied())detail.setText(MODE_HINTS[m.ordinal()]);refreshControls();}
+    private void setMode(Fusion.Mode m){if(active!=null)return;boolean changeSize=mode!=m&&(mode==Fusion.Mode.DETAIL||m==Fusion.Mode.DETAIL||mode==Fusion.Mode.HDR||m==Fusion.Mode.HDR);mode=m;getPreferences(0).edit().putInt("mode",m.ordinal()).apply();if(changeSize&&camera!=null){releaseCamera();openCamera();}if(previewing&&requestedApplied())detail.setText(MODE_HINTS[m.ordinal()]);refreshControls();}
     private void select(TextView v,boolean selected){v.setBackground(ripple(selected?ACCENT:PANEL,24));v.setTextColor(selected?ON_ACCENT:INK);v.setSelected(selected);if(Build.VERSION.SDK_INT>=30)v.setStateDescription(selected?"Selezionato":"Non selezionato");}
     private void refreshControls(){boolean busy=active!=null;settings.setEnabled(!busy);settings.setAlpha(busy?.5f:1f);for(int i=0;i<3;i++){select(countButtons[i],i==selected);countButtons[i].setEnabled(!busy);countButtons[i].setAlpha(busy?.55f:1f);}for(int i=0;i<toneButtons.length;i++){select(toneButtons[i],i==mode.ordinal());toneButtons[i].setEnabled(!busy);toneButtons[i].setAlpha(busy?.55f:1f);}modeLabel.setText("●  "+MODE_NAMES[mode.ordinal()].toUpperCase(Locale.ITALY));resolutionButton.setText(resolutionText());resolutionButton.setEnabled(!busy&&previewing&&!loadingComparison);resolutionButton.setContentDescription("Risoluzione fotografica: "+resolutionText());shutter.setEnabled(!busy&&previewing&&!loadingComparison&&requestedApplied());shutter.setAlpha(shutter.isEnabled()?1f:.4f);gallery.setEnabled(!busy&&!loadingComparison&&lastUri!=null);gallery.setAlpha(gallery.isEnabled()?1f:.35f);cancel.setEnabled(busy);cancel.setAlpha(busy?1f:.35f);progress.setVisibility(busy?View.VISIBLE:View.INVISIBLE);}
     @Override protected void onResume(){super.onResume();resumed=true;gyro.start();if(orientation.canDetectOrientation())orientation.enable();openCamera();}
@@ -220,13 +211,20 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         }catch(RuntimeException ignored){}focus();
     }
     private void focus(){if(camera==null||!previewing||active!=null)return;try{Camera c=camera;status.setText("Messa a fuoco…");c.autoFocus((ok,source)->{if(camera==source&&active==null)status.setText(ok?"Fuoco acquisito":"Fuoco non confermato");});main.postDelayed(()->{if(camera==c&&active==null&&status.getText().toString().equals("Messa a fuoco…"))status.setText("Pronto per lo scatto");},1800);}catch(RuntimeException e){status.setText("Fuoco automatico non disponibile");}}
+    private SmartCapturePolicy.Scene sampleScene(){
+        Bitmap bitmap=null;
+        try{bitmap=texture.getBitmap(160,120);if(bitmap==null)return SmartCapturePolicy.analyze(null);int[] pixels=new int[160*120];bitmap.getPixels(pixels,0,160,0,0,160,120);return SmartCapturePolicy.analyze(pixels);}
+        catch(RuntimeException|OutOfMemoryError ignored){return SmartCapturePolicy.analyze(null);}finally{if(bitmap!=null)bitmap.recycle();}
+    }
+    private int thermalStatus(){try{PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);return pm==null?-1:pm.getCurrentThermalStatus();}catch(RuntimeException ignored){return -1;}}
     private void startCapture(){
         if(camera==null||!previewing||active!=null||loadingComparison)return;
         if(!requestedApplied()){status.setText("Risoluzione non accettata dal driver");return;}
         int w=pictureSize.width,h=pictureSize.height;boolean disk=!canRam(w,h)&&canDisk(w,h);
         if(!canRam(w,h)&&!disk){status.setText("Risoluzione non disponibile");detail.setText(srActive()?"SR: controlla RAM, cache e risoluzione sorgente.":"Controlla spazio cache, limite e memoria nelle impostazioni.");return;}
         int limit=(int)((long)w*h);
-        Session s=new Session(frameCounts[selected],(cameraInfo.orientation+deviceOrientation)%360,mode,limit,options,lockFocus,lockWhite,keepOriginal);s.decodedCacheRequested=decodedCacheEnabled;s.jpegQuality=jpegQuality;s.benchmark=benchmarkEnabled;s.benchmarkLossless=benchmarkLossless;s.gpuRequested=gpuEnabled&&(disk?s.mode!=Fusion.Mode.HDR:!s.benchmark);s.exactWidth=w;s.exactHeight=h;s.disk=disk;s.tile=diskTile();s.cacheCap=cacheMiB*CachePolicy.MIB;active=s;shutter.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);progress.setMax(s.total);progress.setProgress(0);status.setText("Preparazione…");detail.setText(gyro.available()?(gyro.stable()?"Telefono stabile · mantieni la posizione":"Stabilizza il telefono") : "Resta fermo fino al completamento");refreshControls();
+        SmartCapturePolicy.Scene scene=sampleScene();int planned=smartFrames?SmartCapturePolicy.frames(scene,frameCounts[selected],mode,srActive(),gyro.stable()):frameCounts[selected];
+        CaptureSession s=new CaptureSession(planned,(cameraInfo.orientation+deviceOrientation)%360,mode,limit,options,lockFocus,lockWhite,keepOriginal);s.scene=scene;s.selectedMaxFrames=frameCounts[selected];s.adaptiveHdr=adaptiveHdr;s.thermalStart=thermalStatus();s.decodedCacheRequested=disk&&CachePolicy.useRaster(decodedCacheMode,w,h,diskTile());s.jpegQuality=jpegQuality;s.benchmark=benchmarkEnabled;s.benchmarkLossless=benchmarkLossless;s.gpuRequested=gpuEnabled&&(disk?s.mode!=Fusion.Mode.HDR:!s.benchmark);s.exactWidth=w;s.exactHeight=h;s.disk=disk;s.tile=diskTile();s.cacheCap=cacheMiB*CachePolicy.MIB;active=s;shutter.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);progress.setIndeterminate(false);progress.setMax(s.total);progress.setProgress(0);status.setText("Preparazione…");detail.setText(gyro.available()?(gyro.stable()?"Telefono stabile · mantieni la posizione":"Stabilizza il telefono") : "Resta fermo fino al completamento");refreshControls();
         try{camera.cancelAutoFocus();}catch(RuntimeException ignored){}
         // Rotation is set separately from optional vendor controls.
         try{Camera.Parameters p=camera.getParameters();p.setRotation(s.rotation);camera.setParameters(p);}catch(RuntimeException ignored){}
@@ -242,16 +240,16 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         }
         main.postDelayed(()->prepareNext(s),350);
     }
-    private void finishFocus(Session s,boolean ok){if(!current(s)||!s.focusPending)return;s.focusPending=false;detail.setText(ok?"Fuoco acquisito · mantieni fermo il telefono":"Fuoco non confermato dal driver");main.postDelayed(()->prepareNext(s),350);}
-    private boolean current(Session s){return active==s&&!s.cancelled&&resumed;}
-    private void prepareNext(Session s){
+    private void finishFocus(CaptureSession s,boolean ok){if(!current(s)||!s.focusPending)return;s.focusPending=false;detail.setText(ok?"Fuoco acquisito · mantieni fermo il telefono":"Fuoco non confermato dal driver");main.postDelayed(()->prepareNext(s),350);}
+    private boolean current(CaptureSession s){return active==s&&!s.cancelled&&resumed;}
+    private void prepareNext(CaptureSession s){
         if(!current(s)||camera==null)return;
         // Some HALs reset AE/AWB on restarting preview after takePicture.
         try{Camera.Parameters p=camera.getParameters();boolean changed=false;if(s.lockWhite&&p.isAutoWhiteBalanceLockSupported()&&!p.getAutoWhiteBalanceLock()){p.setAutoWhiteBalanceLock(true);changed=true;}if(!s.bracketAvailable&&p.isAutoExposureLockSupported()&&!p.getAutoExposureLock()){p.setAutoExposureLock(true);changed=true;}if(changed)camera.setParameters(p);}catch(RuntimeException ignored){}
         if(!s.bracketAvailable){captureNext(s,0);return;}
-        int step=Math.max(1,Math.round(1.5f/s.evStep)),phase=s.captured%3;
-        int desired=phase==0?s.baseEv:phase==1?Math.max(s.minEv,s.baseEv-step):Math.min(s.maxEv,s.baseEv+step);
-        if(phase!=0&&desired==s.baseEv)desired=phase==1?Math.min(s.maxEv,s.baseEv+step):Math.max(s.minEv,s.baseEv-step);
+        int phase=s.captured%3;
+        int desired=phase==0?s.baseEv:SmartCapturePolicy.exposureOffset(s.scene,phase==1,s.baseEv,s.minEv,s.maxEv,s.evStep,s.adaptiveHdr);
+        if(phase!=0&&desired==s.baseEv)desired=SmartCapturePolicy.exposureOffset(s.scene,phase!=1,s.baseEv,s.minEv,s.maxEv,s.evStep,s.adaptiveHdr);
         try{Camera.Parameters p=camera.getParameters();if(p.isAutoExposureLockSupported())p.setAutoExposureLock(false);p.setExposureCompensation(desired);camera.setParameters(p);
             int applied=camera.getParameters().getExposureCompensation();double ev=Math.max(-2,Math.min(2,(applied-s.baseEv)*s.evStep));status.setText(String.format(Locale.ITALY,"Preparazione HDR · %+.1f EV",ev));main.postDelayed(()->captureNext(s,ev),700);
         }catch(RuntimeException e){
@@ -260,7 +258,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
             catch(RuntimeException restore){fail("Il driver non accetta la compensazione EV. Riprova in Naturale o Notte.");}
         }
     }
-    private void captureNext(Session s,double ev){
+    private void captureNext(CaptureSession s,double ev){
         if(!current(s)||camera==null)return;int serial=++s.serial;status.setText("Scatto "+(s.captured+1)+" / "+s.total);
         try{Camera c=camera;gyro.begin();previewing=false;c.takePicture(null,null,(bytes,source)->{
             if(!current(s)||source!=camera||serial!=s.serial)return;s.serial++;s.captured++;double motion=gyro.degrees();if(Double.isFinite(motion)&&motion>2)s.movingWindows++;progress.setProgress(s.captured);status.setText("Acquisizione · "+s.captured+" / "+s.total);
@@ -282,13 +280,13 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     }
     private int[] readPixels(Bitmap b){int[] pixels=new int[b.getWidth()*b.getHeight()];b.getPixels(pixels,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());return pixels;}
     private double measure(byte[] jpeg)throws IOException{Bitmap b=decode(jpeg,350000);try{return Fusion.sharpness(readPixels(b),b.getWidth(),b.getHeight());}finally{b.recycle();}}
-    private static Shot reference(Session s){
+    private static Shot reference(CaptureSession s){
         if(!s.options.best)return s.shots.get(0);
         double[] scores=new double[s.shots.size()],ev=new double[s.shots.size()];
         for(int i=0;i<s.shots.size();i++){scores[i]=s.shots.get(i).score;ev[i]=s.shots.get(i).ev;}
         return s.shots.get(Fusion.bestIndex(scores,ev,s.mode==Fusion.Mode.HDR));
     }
-    private void process(Session s,byte[] jpeg,boolean last,double ev){
+    private void process(CaptureSession s,byte[] jpeg,boolean last,double ev){
         if(s.cancelled)return;
         Uri saved=null,original=null,benchmarkUri=null;BenchmarkStages stages=null;
         try{
@@ -299,7 +297,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
             if(s.cancelled){s.cleanup();return;}
             if(!last){final int count=s.shots.size();main.post(()->{if(current(s)){detail.setText(count+" fotogrammi acquisiti · resta fermo");main.postDelayed(()->prepareNext(s),180);}});return;}
             s.acquisitionNanos=System.nanoTime()-s.startNanos;long processStart=System.nanoTime();Shot chosen=reference(s);final int refIndex=s.shots.indexOf(chosen)+1;
-            main.post(()->{if(current(s)){status.setText("Sviluppo immagine…");detail.setText("Fotogramma di riferimento: "+refIndex);}});
+            main.post(()->{if(current(s)){progress.setIndeterminate(true);status.setText("Sviluppo immagine…");detail.setText("Fotogramma di riferimento: "+refIndex);}});
             ArrayList<Shot> ordered=new ArrayList<>(s.shots);ordered.remove(chosen);ordered.add(0,chosen);
             int rejectedInGroup=0;
             int accepted,bracketed,blur,outW,outH;boolean sr;double meanWeight;CoverageGrid coverage=null;boolean[] usedFrames=new boolean[s.shots.size()];usedFrames[refIndex-1]=true;
@@ -312,11 +310,11 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
                     for(Shot shot:ordered){if(s.cancelled)throw new java.util.concurrent.CancellationException();JpegRegionSource source=new JpegRegionSource(shot.file);opened.add(source);int sw=source.width(),sh=source.height();if(!((sw==s.exactWidth&&sh==s.exactHeight)||(sw==s.exactHeight&&sh==s.exactWidth)))throw new IOException("Il driver ha restituito una risoluzione diversa da quella richiesta");sources.add(source);evs.add(shot.ev-chosen.ev);}
                     long used=0;for(Shot shot:ordered)used+=shot.file.length();long needed=(long)s.exactWidth*s.exactHeight*(s.options.superResolution&&s.mode==Fusion.Mode.DETAIL?40:8)+(s.benchmark?(long)s.exactWidth*s.exactHeight*24:0)+32*CachePolicy.MIB;if(needed>freeDisk()||used+needed>s.cacheCap)throw new IOException("Spazio cache insufficiente per fusione e JPEG finale");
                     if(s.decodedCacheRequested){long extra=(long)s.exactWidth*s.exactHeight*4*sources.size(),reserve=(long)s.exactWidth*s.exactHeight*(s.benchmark?32:8)+(s.options.superResolution&&s.mode==Fusion.Mode.DETAIL?(long)s.exactWidth*s.exactHeight*32:0)+32*CachePolicy.MIB;
-                        if(extra+reserve<=freeDisk()&&extra+reserve+used<=s.cacheCap){long cacheStart=System.nanoTime();progressUpdate(s,"Preparazione cache raster…");try{for(int k=0;k<sources.size();k++){if(s.cancelled)throw new java.util.concurrent.CancellationException();decoded.add(new DecodedRasterSource(sources.get(k),new File(s.folder,"decoded_"+k+".argb"),Math.max(Math.max(s.exactWidth,s.exactHeight),s.tile*s.tile),()->s.cancelled));}sources.clear();sources.addAll(decoded);s.decodedCacheUsed=true;s.decodedCacheNote="Cache raster attiva";}catch(IOException|OutOfMemoryError ex){for(DecodedRasterSource d:decoded)try{d.close();}catch(IOException ignored){}decoded.clear();s.decodedCacheNote="Cache raster non disponibile: percorso JPEG regionale";}finally{s.decodedCacheNanos=System.nanoTime()-cacheStart;}}
+                        if(extra+reserve<=freeDisk()&&extra+reserve+used<=s.cacheCap){long cacheStart=System.nanoTime();progressUpdate(s,"Preparazione cache raster…");try{for(int k=0;k<sources.size();k++){if(s.cancelled)throw new java.util.concurrent.CancellationException();decoded.add(new DecodedRasterSource(sources.get(k),new File(s.folder,"decoded_"+k+".argb"),CachePolicy.rasterBandPixels(s.exactWidth,s.exactHeight,Runtime.getRuntime().maxMemory(),usedHeap()),()->s.cancelled));}sources.clear();sources.addAll(decoded);s.decodedCacheUsed=true;s.decodedCacheNote="Cache raster attiva";}catch(IOException|OutOfMemoryError ex){for(DecodedRasterSource d:decoded)try{d.close();}catch(IOException ignored){}decoded.clear();s.decodedCacheNote="Cache raster non disponibile: percorso JPEG regionale";}finally{s.decodedCacheNanos=System.nanoTime()-cacheStart;}}
                         else s.decodedCacheNote="Cache raster non utilizzata: spazio insufficiente";
                     }
-                    File raster=new File(s.folder,"result.argb");progressUpdate(s,"Allineamento globale · cache");if(s.gpuRequested)temporal=GpuTemporal.open();DiskFusion.Result result=DiskFusion.run(sources,evs,s.mode,s.options,s.tile,raster,()->s.cancelled,n->progressUpdate(s,"Fusione su cache · "+n+"%"),sink,temporal);if(temporal!=null){s.gpuTemporalNote=temporal.status();s.gpuTemporalDispatches=temporal.dispatches();}
-                    s.timing=result.timing;s.processingNanos=System.nanoTime()-processStart;accepted=result.accepted;meanWeight=result.meanWeight;coverage=result.coverage;for(int i:result.acceptedIndices)usedFrames[s.shots.indexOf(ordered.get(i))]=true;bracketed=result.bracketed;blur=0;outW=result.width;outH=result.height;sr=result.superApplied;s.superCoverage=result.superCoverage;progressUpdate(s,"Codifica JPEG a piena risoluzione…");
+                    File raster=new File(s.folder,"result.argb");progressUpdate(s,"Allineamento globale · cache");if(s.gpuRequested)temporal=GpuTemporal.open();DiskFusion.Result result=DiskFusion.run(sources,evs,s.mode,s.options,s.tile,raster,()->s.cancelled,n->fusionProgress(s,n),sink,temporal);if(temporal!=null){s.gpuTemporalNote=temporal.status();s.gpuTemporalDispatches=temporal.dispatches();}
+                    s.timing=result.timing;s.processingNanos=System.nanoTime()-processStart;accepted=result.accepted;meanWeight=result.meanWeight;coverage=result.coverage;for(int i:result.acceptedIndices)usedFrames[s.shots.indexOf(ordered.get(i))]=true;bracketed=result.bracketed;blur=0;outW=result.width;outH=result.height;sr=result.superApplied;s.superCoverage=result.superCoverage;s.srReason=result.srReason;s.tile=result.tile;s.srPilotPasses=result.srPilotPasses;s.srPilotSamples=result.srPilotSamples;progressUpdate(s,"Codifica JPEG a piena risoluzione…");
                     long encodeStart=System.nanoTime();saved=saveEncoded(s,chosen.file,outW,outH,stream->StreamingJpeg.encode(raster,outW,outH,stream,s.jpegQuality,()->{if(s.cancelled)throw new java.util.concurrent.CancellationException();}));s.encodeNanos=System.nanoTime()-encodeStart;
                 }finally{if(temporal!=null)temporal.close();for(DecodedRasterSource d:decoded)try{d.close();}catch(IOException ignored){}for(JpegRegionSource source:opened)source.close();}
             }else{
@@ -334,11 +332,13 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
             }
             if(s.keepOriginal&&!s.cancelled)original=saveOriginal(chosen.file,s);
             if(s.cancelled)throw new java.util.concurrent.CancellationException();
-            double seconds=(System.nanoTime()-s.startNanos)/1e9;long bytes=0;File[] temp=s.folder.listFiles();if(temp!=null)for(File f:temp)bytes+=f.length();
+            s.thermalEnd=thermalStatus();double seconds=(System.nanoTime()-s.startNanos)/1e9;long bytes=0;File[] temp=s.folder.listFiles();if(temp!=null)for(File f:temp)bytes+=f.length();
             String summary=String.format(Locale.ITALY,"%d × %d · %d/%d frame ammessi\nPeso medio: %.2f unità-frame (non SNR)\n%s · %.1f s acquisizione + sviluppo\nCache prima della pulizia: %.1f MiB",outW,outH,accepted,s.total,meanWeight,s.disk?(s.gpuTemporalDispatches>0?"GPU/CPU + cache":"CPU + cache"):s.gpuUsed?"GPU sviluppo":"CPU",seconds,bytes/(double)CachePolicy.MIB);
             summary+=String.format(Locale.ITALY,"\nAcquisizione %.1f s · elaborazione %.1f s · salvataggio %.1f s",s.acquisitionNanos/1e9,s.processingNanos/1e9,s.encodeNanos/1e9);
             if(s.timing!=null)summary+=String.format(Locale.ITALY,"\nRegistrazione %.1f s · decodifica regioni %.1f s · allineamento locale/warp %.1f s · accumulo %.1f s · sviluppo %.1f s · scrittura raster %.1f s",s.timing.previewRegistration/1e9,s.timing.regionDecode/1e9,s.timing.alignment/1e9,s.timing.accumulation/1e9,s.timing.development/1e9,s.timing.rasterWrite/1e9);
+            summary+="\nStato termico Android: "+s.thermalStart+" → "+s.thermalEnd;
             if(s.decodedCacheRequested)summary+="\n"+s.decodedCacheNote+String.format(Locale.ITALY," · preparazione %.1f s",s.decodedCacheNanos/1e9);
+            if(s.disk&&s.options.superResolution&&s.mode==Fusion.Mode.DETAIL)summary+="\nSR: "+srExplanation(s.srReason);
             if(s.disk&&s.gpuRequested)summary+="\nFusione GPU: "+s.gpuTemporalNote;
             if(s.disk)summary+="\nBackend registrazione disponibile: "+NativeRegistration.backend()+(s.mode==Fusion.Mode.DETAIL&&s.options.superResolution?String.format(Locale.ITALY," · Copertura tessere SR %.1f%%",100*s.superCoverage):"");
             if(s.timing!=null&&s.timing.confidenceCount>0)summary+=String.format(Locale.ITALY,"\nCoefficiente medio registrazione locale: %.3f (non probabilità)",s.timing.meanConfidence());
@@ -351,35 +351,37 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
             main.post(()->{if(current(s)){lastUri=uri;lastOriginal=orig;lastDiagnostics=diagnostic;getPreferences(0).edit().putString("lastDiagnostics",diagnostic).putString("lastBenchmark",zipUri==null?null:zipUri.toString()).putString("last",uri.toString()).putString("lastOriginal",orig==null?null:orig.toString()).apply();active=null;unlock(s);status.setText(metadataFailed?"Foto salvata · EXIF non copiato":"Foto salvata");detail.setText(accepted+" / "+s.total+" frame · "+outW+" × "+outH+(s.disk?" · CPU + cache":s.gpuUsed?" · GPU sviluppo":" · CPU")+(blur>0?" · "+blur+" mossi esclusi":"")+(s.movingWindows>0?" · mov. "+s.movingWindows:"")+(s.mode==Fusion.Mode.HDR?(bracketed==0?" · HDR: EV non distinte":" · HDR: "+bracketed+" EV variate"):"")+(s.mode==Fusion.Mode.DETAIL&&s.options.superResolution?(sr?" · SR 2×":" · SR non applicata"):""));refreshControls();}else{delete(uri);delete(orig);delete(zipUri);}});
         }catch(Exception|OutOfMemoryError e){delete(saved);delete(original);delete(benchmarkUri);if(stages!=null)try{stages.close();}catch(IOException ignored){}s.cleanup();main.post(()->{if(current(s))fail("Elaborazione: "+message(e));});}
     }
-    private Uri exportBenchmark(Session s,BenchmarkStages stages,Uri finalPhoto,int refIndex,boolean[] used,int accepted,int bracketed,double weight,int w,int h,double seconds,long cacheBytes,CoverageGrid coverage)throws Exception{
+    private Uri exportBenchmark(CaptureSession s,BenchmarkStages stages,Uri finalPhoto,int refIndex,boolean[] used,int accepted,int bracketed,double weight,int w,int h,double seconds,long cacheBytes,CoverageGrid coverage)throws Exception{
         String stamp=new SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date());ContentValues cv=new ContentValues();cv.put(MediaStore.Downloads.DISPLAY_NAME,"NightStack_BENCHMARK_"+stamp+".zip");cv.put(MediaStore.Downloads.MIME_TYPE,"application/zip");cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/NightStack");cv.put(MediaStore.Downloads.IS_PENDING,1);
         Uri uri=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);if(uri==null)throw new IOException("Impossibile creare ZIP");Runnable check=()->{if(s.cancelled)throw new java.util.concurrent.CancellationException();};
         try{try(OutputStream stream=getContentResolver().openOutputStream(uri)){if(stream==null)throw new IOException("ZIP non scrivibile");try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(stream)){zip.setLevel(0);
-            org.json.JSONObject report=new org.json.JSONObject();report.put("version","0.10.0").put("mode",s.mode.name()).put("width",w).put("height",h).put("requestedFrames",s.total).put("acceptedFrames",accepted).put("referenceFrame",refIndex).put("meanFrameWeightUnits",weight).put("hdrBracketed",bracketed).put("engine",s.disk?"disk":"cpu").put("captureAndProcessingSeconds",seconds).put("cacheBytesBeforeExport",cacheBytes).put("sharp",s.options.sharp).put("noise",s.options.noise).put("hdr",s.options.hdr).put("ghost",s.options.ghost).put("best",s.options.best).put("rotation",s.options.rotation).put("superResolution",s.options.superResolution).put("lockFocus",s.lockFocus).put("lockWhite",s.lockWhite).put("tile",s.tile).put("note","Frame weights are normalized to 15, not effective independent samples. Stages are exported as JPEG or lossless PNG; stage 02 includes tone and SR in RAM mode, stage 01 is neutral NIGHT only. Tiled HDR RGB pyramid and SR, if used, are applied to final output; intermediate stages remain native resolution.");
+            org.json.JSONObject report=new org.json.JSONObject();report.put("version","0.11.0").put("mode",s.mode.name()).put("width",w).put("height",h).put("requestedFrames",s.total).put("selectedMaxFrames",s.selectedMaxFrames).put("adaptiveHdr",s.adaptiveHdr).put("previewMean",s.scene.mean).put("previewShadows",s.scene.shadows).put("previewHighlights",s.scene.highlights).put("previewValid",s.scene.valid).put("thermalStart",s.thermalStart).put("thermalEnd",s.thermalEnd).put("acceptedFrames",accepted).put("referenceFrame",refIndex).put("meanFrameWeightUnits",weight).put("hdrBracketed",bracketed).put("engine",s.disk?"disk":"cpu").put("captureAndProcessingSeconds",seconds).put("cacheBytesBeforeExport",cacheBytes).put("sharp",s.options.sharp).put("noise",s.options.noise).put("hdr",s.options.hdr).put("ghost",s.options.ghost).put("best",s.options.best).put("rotation",s.options.rotation).put("superResolution",s.options.superResolution).put("lockFocus",s.lockFocus).put("lockWhite",s.lockWhite).put("tile",s.tile).put("note","Frame weights are normalized to 15, not effective independent samples. Stages are exported as JPEG or lossless PNG; stage 02 includes tone and SR in RAM mode, stage 01 is neutral NIGHT only. Tiled HDR RGB pyramid and SR, if used, are applied to final output; intermediate stages remain native resolution.");
             org.json.JSONArray frames=new org.json.JSONArray();for(int i=0;i<s.shots.size();i++){Shot shot=s.shots.get(i);check.run();String name=String.format(Locale.US,"frames/frame_%02d.jpg",i+1);frames.put(new org.json.JSONObject().put("name",name).put("requestedRelativeEv",shot.ev).put("sharpnessScore",shot.score).put("acceptedForFusion",used[i]).put("reference",i+1==refIndex));try(InputStream in=new FileInputStream(shot.file)){zipEntry(zip,name,in,check);}}
             report.put("stageFormat",s.benchmarkLossless?"PNG lossless RGB":"JPEG").put("decodedCacheRequested",s.decodedCacheRequested).put("decodedCacheUsed",s.decodedCacheUsed).put("decodedCacheSeconds",s.decodedCacheNanos/1e9).put("decodedCacheNote",s.decodedCacheNote).put("jpegQuality",s.jpegQuality).put("effectiveSpatialNoise",s.mode==Fusion.Mode.NIGHT?s.options.noise/2:s.mode==Fusion.Mode.DENOISE?s.options.noise:0).put("acquisitionSeconds",s.acquisitionNanos/1e9).put("processingSeconds",s.processingNanos/1e9).put("encodeAndSaveSeconds",s.encodeNanos/1e9);
-            if(s.timing!=null)report.put("diskTiming",new org.json.JSONObject().put("previewRegistrationSeconds",s.timing.previewRegistration/1e9).put("regionDecodeSeconds",s.timing.regionDecode/1e9).put("localAlignmentWarpSeconds",s.timing.alignment/1e9).put("accumulationSeconds",s.timing.accumulation/1e9).put("developmentAndStagesSeconds",s.timing.development/1e9).put("rasterWriteSeconds",s.timing.rasterWrite/1e9));
+            if(s.timing!=null)report.put("diskTiming",new org.json.JSONObject().put("previewRegistrationSeconds",s.timing.previewRegistration/1e9).put("regionDecodeSeconds",s.timing.regionDecode/1e9).put("localAlignmentWarpSeconds",s.timing.alignment/1e9).put("accumulationSeconds",s.timing.accumulation/1e9).put("developmentAndStagesSeconds",s.timing.development/1e9).put("rasterWriteSeconds",s.timing.rasterWrite/1e9).put("nativeWarpTiles",s.timing.nativeWarpTiles));
             if(s.timing!=null&&s.timing.confidenceCount>0)report.put("localRegistrationConfidenceMean",s.timing.meanConfidence()).put("localRegistrationConfidenceSamples",s.timing.confidenceCount);
-            report.put("multiBand",s.options.multiBand).put("gpuTemporalDispatches",s.gpuTemporalDispatches).put("gpuTemporalNote",s.gpuTemporalNote).put("registrationBackend",NativeRegistration.backend()).put("srTileCoverage",s.superCoverage);report.put("frames",frames);if(coverage!=null){org.json.JSONArray values=new org.json.JSONArray();for(double value:coverage.values)values.put(value);report.put("coverageGrid",new org.json.JSONObject().put("cellPx",CoverageGrid.CELL).put("columns",coverage.cols).put("rows",coverage.rows).put("valuesRowMajor",values).put("note","Reference resolution, not SR output; average weight in units of one full-weight sample, not probability"));}try(InputStream in=new FileInputStream(s.shots.get(refIndex-1).file)){zipEntry(zip,"reference.jpg",in,check);}stages.export(zip,check,s.benchmarkLossless);try(InputStream in=getContentResolver().openInputStream(finalPhoto)){if(in==null)throw new IOException("Foto finale non leggibile");zipEntry(zip,"04_finale.jpg",in,check);}zip.putNextEntry(new java.util.zip.ZipEntry("report.json"));zip.write(report.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));zip.closeEntry();}}
+            report.put("multiBand",s.options.multiBand).put("gpuTemporalDispatches",s.gpuTemporalDispatches).put("gpuTemporalNote",s.gpuTemporalNote).put("registrationBackend",NativeRegistration.backend()).put("srTileCoverage",s.superCoverage).put("srReason",s.srReason).put("srPilotPasses",s.srPilotPasses).put("srPilotSamples",s.srPilotSamples);report.put("frames",frames);if(coverage!=null){org.json.JSONArray values=new org.json.JSONArray();for(double value:coverage.values)values.put(value);report.put("coverageGrid",new org.json.JSONObject().put("cellPx",CoverageGrid.CELL).put("columns",coverage.cols).put("rows",coverage.rows).put("valuesRowMajor",values).put("note","Reference resolution, not SR output; average weight in units of one full-weight sample, not probability"));}try(InputStream in=new FileInputStream(s.shots.get(refIndex-1).file)){zipEntry(zip,"reference.jpg",in,check);}stages.export(zip,check,s.benchmarkLossless);try(InputStream in=getContentResolver().openInputStream(finalPhoto)){if(in==null)throw new IOException("Foto finale non leggibile");zipEntry(zip,"04_finale.jpg",in,check);}zip.putNextEntry(new java.util.zip.ZipEntry("report.json"));zip.write(report.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));zip.closeEntry();}}
             check.run();ContentValues done=new ContentValues();done.put(MediaStore.Downloads.IS_PENDING,0);getContentResolver().update(uri,done,null,null);return uri;
         }catch(Exception|OutOfMemoryError e){delete(uri);throw e;}
     }
     private static void zipEntry(java.util.zip.ZipOutputStream zip,String name,InputStream in,Runnable check)throws IOException{zip.putNextEntry(new java.util.zip.ZipEntry(name));byte[] b=new byte[65536];for(int n;(n=in.read(b))!=-1;){check.run();zip.write(b,0,n);}zip.closeEntry();}
-    private void progressUpdate(Session s,String message){main.post(()->{if(current(s))detail.setText(message);});}
+    private static String srExplanation(String reason){return switch(reason){case "insufficient_frames"->"fotogrammi insufficienti";case "insufficient_global_phase_diversity"->"spostamenti sub-pixel insufficienti";case "insufficient_local_pilot_support"->"campioni locali insufficienti";case "insufficient_final_tile_coverage"->"copertura finale insufficiente";case "dimensions_exceed_jpeg_limit"->"dimensioni oltre il limite JPEG";case "applied"->"ricostruzione applicata";default->"non richiesta";};}
+    private void progressUpdate(CaptureSession s,String message){main.post(()->{if(current(s)){detail.setText(message);}});}
+    private void fusionProgress(CaptureSession s,int percent){main.post(()->{if(current(s)){progress.setIndeterminate(false);progress.setMax(100);progress.setProgress(percent);detail.setText("Fusione su cache · "+percent+"%");}});}
     private void delete(Uri uri){if(uri!=null)try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}}
-    private Uri saveOriginal(File file,Session s)throws IOException{
+    private Uri saveOriginal(File file,CaptureSession s)throws IOException{
         String stamp=new SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date());ContentValues cv=new ContentValues();cv.put(MediaStore.Images.Media.DISPLAY_NAME,"NightStack_ORIGINAL_"+stamp+".jpg");cv.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/NightStack");cv.put(MediaStore.Images.Media.IS_PENDING,1);Uri uri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cv);if(uri==null)throw new IOException("Memoria non disponibile");
         try{try(InputStream input=new FileInputStream(file);OutputStream output=getContentResolver().openOutputStream(uri)){if(output==null)throw new IOException("Scrittura originale fallita");byte[] buffer=new byte[65536];for(int n;(n=input.read(buffer))!=-1;)output.write(buffer,0,n);}if(s.cancelled){delete(uri);return null;}ContentValues ready=new ContentValues();ready.put(MediaStore.Images.Media.IS_PENDING,0);getContentResolver().update(uri,ready,null,null);return uri;}catch(Exception e){delete(uri);throw new IOException(e);}
     }
     private interface JpegWriter {void write(OutputStream output)throws IOException;}
-    private Uri save(Bitmap b,Session s,File reference)throws IOException{return saveEncoded(s,reference,b.getWidth(),b.getHeight(),stream->{if(!b.compress(Bitmap.CompressFormat.JPEG,s.jpegQuality,stream))throw new IOException("Scrittura JPEG fallita");});}
-    private Uri saveEncoded(Session s,File reference,int w,int h,JpegWriter writer)throws IOException{
+    private Uri save(Bitmap b,CaptureSession s,File reference)throws IOException{return saveEncoded(s,reference,b.getWidth(),b.getHeight(),stream->{if(!b.compress(Bitmap.CompressFormat.JPEG,s.jpegQuality,stream))throw new IOException("Scrittura JPEG fallita");});}
+    private Uri saveEncoded(CaptureSession s,File reference,int w,int h,JpegWriter writer)throws IOException{
         s.exifWarning=false;
         String stamp=new SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date());ContentValues cv=new ContentValues();cv.put(MediaStore.Images.Media.DISPLAY_NAME,"NightStack_"+s.mode.name()+"_"+stamp+".jpg");cv.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/NightStack");cv.put(MediaStore.Images.Media.IS_PENDING,1);Uri uri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cv);if(uri==null)throw new IOException("Memoria non disponibile");
         try{try(OutputStream stream=getContentResolver().openOutputStream(uri)){if(stream==null)throw new IOException("Scrittura JPEG fallita");writer.write(stream);}if(s.cancelled){getContentResolver().delete(uri,null,null);return null;}try{ExifMetadata.copy(getContentResolver(),uri,reference,w,h);}catch(IOException|RuntimeException metadataError){s.exifWarning=true;android.util.Log.w("NightStack","EXIF non conservato",metadataError);}ContentValues ready=new ContentValues();ready.put(MediaStore.Images.Media.IS_PENDING,0);getContentResolver().update(uri,ready,null,null);return uri;}catch(Exception e){getContentResolver().delete(uri,null,null);throw new IOException(e);}
     }
-    private void unlock(Session s){if(camera==null)return;try{Camera.Parameters p=camera.getParameters();if(p.isAutoExposureLockSupported())p.setAutoExposureLock(false);if(p.isAutoWhiteBalanceLockSupported())p.setAutoWhiteBalanceLock(false);if(s.baseEvKnown)p.setExposureCompensation(s.baseEv);if(s.previousFocus!=null)p.setFocusMode(s.previousFocus);camera.cancelAutoFocus();camera.setParameters(p);}catch(RuntimeException ignored){}}
-    private void cancelCapture(boolean reopen){Session s=active;if(s==null)return;s.cancelled=true;active=null;worker.execute(s::cleanup);unlock(s);releaseCamera();if(reopen&&resumed){openCamera();status.setText("Sequenza annullata");}refreshControls();}
+    private void unlock(CaptureSession s){if(camera==null)return;try{Camera.Parameters p=camera.getParameters();if(p.isAutoExposureLockSupported())p.setAutoExposureLock(false);if(p.isAutoWhiteBalanceLockSupported())p.setAutoWhiteBalanceLock(false);if(s.baseEvKnown)p.setExposureCompensation(s.baseEv);if(s.previousFocus!=null)p.setFocusMode(s.previousFocus);camera.cancelAutoFocus();camera.setParameters(p);}catch(RuntimeException ignored){}}
+    private void cancelCapture(boolean reopen){CaptureSession s=active;if(s==null)return;s.cancelled=true;active=null;worker.execute(s::cleanup);unlock(s);releaseCamera();if(reopen&&resumed){openCamera();status.setText("Sequenza annullata");}refreshControls();}
     private void fail(String error){cancelCapture(false);releaseCamera();if(resumed)openCamera();status.setText("Operazione non riuscita");detail.setText(error);refreshControls();}
     private void openLast(){if(lastUri==null)return;if(lastOriginal!=null){new AlertDialog.Builder(this).setTitle("Confronta scatti").setItems(new String[]{"Confronto interattivo","Foto elaborata","Originale di riferimento","Analisi scatto"},(d,i)->{if(i==0)compareLast();else if(i==3)showDiagnostics();else openPhoto(i==1?lastUri:lastOriginal);}).show();return;}openPhoto(lastUri);}
     private void compareLast(){
@@ -403,33 +405,13 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         dialog.setContentView(layout);dialog.setOnDismissListener(d->{image.close();comparisonDialog=null;});dialog.show();Window window=dialog.getWindow();if(window!=null){window.setLayout(-1,-1);if(Build.VERSION.SDK_INT>=30)window.setDecorFitsSystemWindows(false);else window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);}layout.requestApplyInsets();
     }
     private void openPhoto(Uri uri){try{Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(uri,"image/jpeg");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(Exception e){new AlertDialog.Builder(this).setTitle("Ultima foto").setMessage("Apri Pictures/NightStack dalla galleria o dal file manager.").setPositiveButton("OK",null).show();}}
-    private SeekBar settingSlider(LinearLayout root,String name,int value){TextView label=text(name+" · "+value+"%",14,INK,true);label.setGravity(Gravity.START);root.addView(label);SeekBar bar=new SeekBar(this);bar.setMax(100);bar.setProgress(value);bar.setContentDescription(name);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));bar.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));root.addView(bar,new LinearLayout.LayoutParams(-1,dp(48)));bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){label.setText(name+" · "+p+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});return bar;}
-    private Switch settingSwitch(LinearLayout root,String name,boolean checked){Switch sw=new Switch(this);sw.setText(name);sw.setTextColor(INK);sw.setTextSize(14);sw.setPadding(0,dp(8),0,dp(8));sw.setMinHeight(dp(48));sw.setChecked(checked);root.addView(sw,new LinearLayout.LayoutParams(-1,-2));return sw;}
-    private void showSettings(){if(active!=null)return;ScrollView scroll=new ScrollView(this);LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(24),dp(8),dp(24),dp(12));scroll.addView(body);
-        SeekBar sharp=settingSlider(body,"Nitidezza multiscala",options.sharp),noise=settingSlider(body,"Filtro anti-rumore (Notte / Anti-rumore)",options.noise),hdr=settingSlider(body,"Intensità HDR",options.hdr),ghost=settingSlider(body,"Correzione movimento",options.ghost);
-        TextView noteNoise=text("In modalità Notte il filtro spaziale usa metà del valore mostrato. La fusione temporale rimane indipendente.",12,MUTED,false);noteNoise.setGravity(Gravity.START);body.addView(noteNoise);
-        TextView presetLabel=text("Profili di sviluppo · modifica i valori sopra",14,INK,true);presetLabel.setGravity(Gravity.START);body.addView(presetLabel);
-        body.addView(button("Naturale · texture",()->{noise.setProgress(35);sharp.setProgress(65);}));body.addView(button("Equilibrato",()->{noise.setProgress(60);sharp.setProgress(45);}));body.addView(button("Notte estrema · pulizia",()->{noise.setProgress(90);sharp.setProgress(35);}));
-        Switch benchmark=settingSwitch(body,"Esporta raffica e fasi di sviluppo (ZIP)",benchmarkEnabled);
-        Switch lossless=settingSwitch(body,"Fasi benchmark in PNG senza perdita",benchmarkLossless);
-        TextView benchmarkHint=text("Salva tutti i JPEG, le fasi intermedie e un report in Download/NightStack. Richiede più spazio e tempo; disattiva lo sviluppo GPU per questo scatto. I JPEG originali possono contenere metadati personali.",12,MUTED,false);benchmarkHint.setGravity(Gravity.START);body.addView(benchmarkHint);
-        body.addView(button("Analisi dell’ultimo scatto",()->showDiagnostics()));
-        Switch af=settingSwitch(body,"Mantieni autofocus durante la sequenza",lockFocus),awb=settingSwitch(body,"Blocca bilanciamento del bianco",lockWhite),best=settingSwitch(body,"Scegli lo scatto migliore e scarta i mossi",options.best),rotation=settingSwitch(body,"Compensa piccole rotazioni",options.rotation),original=settingSwitch(body,"Conserva il JPEG originale di riferimento",keepOriginal),sr=settingSwitch(body,"Super-risoluzione 2× (Dettaglio, sperimentale)",options.superResolution);sr.setEnabled(superAllowed);Switch gpu=settingSwitch(body,"GPU sperimentale (fusione cache / sviluppo RAM)",gpuEnabled);
-        Switch bands=settingSwitch(body,"Fusione multifrequenza sperimentale (Notte / Dettaglio su cache)",options.multiBand);
-        TextView engineLabel=text("Memoria e prestazioni",16,INK,true);engineLabel.setGravity(Gravity.START);body.addView(engineLabel);
-        Spinner engine=new Spinner(this);engine.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,ENGINE_NAMES));engine.setSelection(engineMode);engine.setMinimumHeight(dp(48));engine.setContentDescription("Motore di elaborazione");body.addView(engine);
-        Switch rawCache=settingSwitch(body,"Cache raster decodificati (sperimentale)",decodedCacheEnabled);
-        TextView rawNote=text("Decodifica ogni JPEG in fasce una sola volta. Usa fino a 4 byte/pixel per fotogramma su disco. Se lo spazio non basta, torna alla decodifica regionale. Confronta i tempi sul tuo dispositivo.",12,MUTED,false);rawNote.setGravity(Gravity.START);body.addView(rawNote);
-        TextView qualityLabel=text("Qualità JPEG finale",14,INK,true);qualityLabel.setGravity(Gravity.START);body.addView(qualityLabel);
-        int[] qualities={90,94,96,98,99};Spinner quality=new Spinner(this);quality.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"90 · compatto","94 · alta","96 · predefinita","98 · molto alta","99 · massima"}));int qi=2;for(int i=0;i<qualities.length;i++)if(qualities[i]==jpegQuality)qi=i;quality.setSelection(qi);quality.setMinimumHeight(dp(48));quality.setContentDescription("Qualità JPEG finale");body.addView(quality);
-        TextView qualityNote=text("Cache: JPEG 4:4:4, scala interna non identica al JPEG Android. Valori elevati aumentano lo spazio occupato.",12,MUTED,false);qualityNote.setGravity(Gravity.START);body.addView(qualityNote);
-        TextView capLabel=text("Limite cache temporanea",14,INK,true);capLabel.setGravity(Gravity.START);body.addView(capLabel);
-        int[] limits={512,1024,2048,4096,8192};Spinner cap=new Spinner(this);cap.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"512 MiB","1 GiB","2 GiB","4 GiB","8 GiB"}));for(int i=0;i<limits.length;i++)if(limits[i]==cacheMiB)cap.setSelection(i);cap.setMinimumHeight(dp(48));cap.setContentDescription("Limite cache");body.addView(cap);
-        TextView diagnostics=text(budgetInfo()+"\nCache eliminata al termine della sequenza. SR 2× disponibile anche su cache; verifica spazio e diversità dei campioni.",12,MUTED,false);diagnostics.setGravity(Gravity.START);body.addView(diagnostics);
-        TextView warning=text("SR: fino a 3 MP in RAM; su cache può usare la risoluzione nativa con tessere da 128 px. GPU: accumulo temporale GLES 3.1 su cache non HDR; sviluppo precedente in RAM. Fallback CPU. Se i campioni sono insufficienti, rimane la risoluzione sorgente. Autofocus e AWB dipendono dal driver.",12,MUTED,false);warning.setGravity(Gravity.START);body.addView(warning);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Elaborazione avanzata").setView(scroll).setNegativeButton("Annulla",null).setNeutralButton("Ripristina",null).setPositiveButton("Salva",(d,k)->{boolean changed=benchmarkEnabled!=benchmark.isChecked()||options.superResolution!=sr.isChecked()||engineMode!=engine.getSelectedItemPosition()||cacheMiB!=limits[cap.getSelectedItemPosition()];getPreferences(0).edit().putBoolean("decodedCache",rawCache.isChecked()).putInt("jpegQuality",qualities[quality.getSelectedItemPosition()]).putInt("sharp",sharp.getProgress()).putInt("noise",noise.getProgress()).putInt("hdr",hdr.getProgress()).putInt("ghost",ghost.getProgress()).putBoolean("focusLock",af.isChecked()).putBoolean("whiteLock",awb.isChecked()).putBoolean("best",best.isChecked()).putBoolean("rotation",rotation.isChecked()).putBoolean("original",original.isChecked()).putBoolean("super",sr.isChecked()&&superAllowed).putBoolean("gpu",gpu.isChecked()).putBoolean("multiBand",bands.isChecked()).putBoolean("benchmarkLossless",lossless.isChecked()).putBoolean("benchmark",benchmark.isChecked()).putInt("engineMode",engine.getSelectedItemPosition()).putInt("cacheMiB",limits[cap.getSelectedItemPosition()]).apply();loadOptions();if(changed){releaseCamera();openCamera();}}).create();dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{sharp.setProgress(35);noise.setProgress(50);hdr.setProgress(65);ghost.setProgress(70);af.setChecked(true);awb.setChecked(true);best.setChecked(true);rotation.setChecked(true);original.setChecked(true);sr.setChecked(false);gpu.setChecked(false);bands.setChecked(false);benchmark.setChecked(false);lossless.setChecked(false);engine.setSelection(0);rawCache.setChecked(false);quality.setSelection(2);cap.setSelection(1);}));dialog.show();
+    private void showSettings(){
+        if(active!=null)return;
+        new SettingsPanel(this,options,superAllowed,budgetInfo(),()->{
+            boolean oldBenchmark=benchmarkEnabled,oldSr=options.superResolution;int oldEngine=engineMode,oldCap=cacheMiB;loadOptions();if(camera!=null&&(oldBenchmark!=benchmarkEnabled||oldSr!=options.superResolution||oldEngine!=engineMode||oldCap!=cacheMiB)){releaseCamera();openCamera();}refreshControls();
+        },this::showDiagnostics).show();
     }
     private void showDiagnostics(){String path=getPreferences(0).getString("lastBenchmark",null);AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle("Analisi ultimo scatto").setMessage(lastDiagnostics).setPositiveButton("OK",null);if(path!=null)d.setNeutralButton("Condividi ZIP",(dialog,which)->{Uri uri=Uri.parse(path);Intent share=new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);try{startActivity(Intent.createChooser(share,"Condividi benchmark"));}catch(RuntimeException e){Toast.makeText(this,"ZIP non disponibile",Toast.LENGTH_SHORT).show();}});d.show();}
     private void showInfo(){String cameraDetails="Fotocamera non aperta";if(camera!=null)try{Camera.Parameters p=camera.getParameters();cameraDetails="Sorgente: "+pictureSize.width+" × "+pictureSize.height+"\nAnteprima: "+previewSize.width+" × "+previewSize.height+"\nAE lock: "+p.isAutoExposureLockSupported()+" · AWB lock: "+p.isAutoWhiteBalanceLockSupported()+"\nEV: "+p.getMinExposureCompensation()+" … "+p.getMaxExposureCompensation()+" · step "+p.getExposureCompensationStep()+"\nFocus: "+p.getFocusMode();}catch(RuntimeException ignored){}
-        new AlertDialog.Builder(this).setTitle("NightStack 0.10.0").setMessage("Camera1 · Java + C++ opzionale · nessuna libreria esterna\n\n"+cameraDetails+"\n\n"+budgetInfo()+"\n\nNotte: fusione JPEG e recupero ombre. HDR+: bracketing EV e fusione JPEG, se supportato. Dettaglio: nitidezza adattiva. Anti-rumore: fusione e filtro preserva-bordi. Naturale: sola fusione. Giroscopio: indicatore approssimativo, non sincronizzato con esposizione. Mantieni la scena ferma; le rotazioni ampie, la forte parallasse e i soggetti in movimento possono ridurre il numero di frame utilizzabili.\n\nSalvataggio: Pictures/NightStack. Nessuna connessione Internet.").setPositiveButton("OK",null).setNeutralButton("Riprova fotocamera",(d,w)->{if(active==null){releaseCamera();openCamera();}}).show();}
+        new AlertDialog.Builder(this).setTitle("NightStack 0.11.0").setMessage("Camera1 · Java + C++ opzionale · nessuna libreria esterna\n\n"+cameraDetails+"\n\n"+budgetInfo()+"\n\nNotte: fusione JPEG e recupero ombre. HDR+: bracketing EV e fusione JPEG, se supportato. Dettaglio: nitidezza adattiva. Anti-rumore: fusione e filtro preserva-bordi. Naturale: sola fusione. Giroscopio: indicatore approssimativo, non sincronizzato con esposizione. Mantieni la scena ferma; le rotazioni ampie, la forte parallasse e i soggetti in movimento possono ridurre il numero di frame utilizzabili.\n\nSalvataggio: Pictures/NightStack. Nessuna connessione Internet.").setPositiveButton("OK",null).setNeutralButton("Riprova fotocamera",(d,w)->{if(active==null){releaseCamera();openCamera();}}).show();}
 }

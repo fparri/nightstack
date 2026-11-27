@@ -7,8 +7,8 @@ import java.util.function.*;
 /** Full-resolution tiled fusion. Source regions are decoded on demand; output is a disk RGB raster. */
 public final class DiskFusion {
     public interface Source {int width();int height();int[] read(int x,int y,int w,int h)throws IOException;int[] preview(int w,int h)throws IOException;}
-    public static final class Timing {public long previewRegistration,regionDecode,alignment,accumulation,development,rasterWrite;public long confidenceSum,confidenceCount;public double meanConfidence(){return confidenceCount==0?Double.NaN:confidenceSum/(255.0*confidenceCount);}public long total(){return previewRegistration+regionDecode+alignment+accumulation+development+rasterWrite;}}
-    public static final class Result {public final Timing timing;public final int width,height,accepted,bracketed;public final boolean superApplied;public final double superCoverage;public final double meanWeight;public final int[] acceptedIndices;public final CoverageGrid coverage;Result(int w,int h,int a,int b,double weight,int[] indices,CoverageGrid coverage,Timing timing,boolean sr,double srCoverage){this.superApplied=sr;this.superCoverage=srCoverage;this.timing=timing;width=w;height=h;accepted=a;bracketed=b;meanWeight=weight;acceptedIndices=indices;this.coverage=coverage;}}
+    public static final class Timing {public long previewRegistration,regionDecode,alignment,accumulation,development,rasterWrite;public long confidenceSum,confidenceCount,nativeWarpTiles;public double meanConfidence(){return confidenceCount==0?Double.NaN:confidenceSum/(255.0*confidenceCount);}public long total(){return previewRegistration+regionDecode+alignment+accumulation+development+rasterWrite;}}
+    public static final class Result {public final Timing timing;public final int width,height,accepted,bracketed;public final boolean superApplied;public final double superCoverage;public final double meanWeight;public final int tile,srPilotPasses,srPilotSamples;public final String srReason;public final int[] acceptedIndices;public final CoverageGrid coverage;Result(int w,int h,int a,int b,double weight,int[] indices,CoverageGrid coverage,Timing timing,boolean sr,double srCoverage,int tile,String srReason,int pilotPasses,int pilotSamples){this.tile=tile;this.srReason=srReason;this.srPilotPasses=pilotPasses;this.srPilotSamples=pilotSamples;this.superApplied=sr;this.superCoverage=srCoverage;this.timing=timing;width=w;height=h;accepted=a;bracketed=b;meanWeight=weight;acceptedIndices=indices;this.coverage=coverage;}}
     private static final int HALO=64;
     private static int clamp(int n,int a,int b){return Math.max(a,Math.min(b,n));}
     public static Result run(List<Source> sources,List<Double> evs,Fusion.Mode mode,Fusion.Options options,int tile,File raster,BooleanSupplier cancelled,IntConsumer progress)throws IOException{
@@ -28,7 +28,22 @@ public final class DiskFusion {
         int median=registration.median(),bracketed=registration.bracketed();byte[] correction=registration.hdrCorrection();registration=null;timing.previewRegistration=System.nanoTime()-phase;
         // SR requires genuine fractional diversity before allocating a candidate raster.
         int phases=1;for(Fusion.Registration m:maps){double px=(pw-1)*.5,py=(ph-1)*.5;double dx=(m.x(px,py)-px)*w/pw,dy=(m.y(px,py)-py)*h/ph;phases|=1<<(Math.floorMod((int)Math.round(dx*2),2)+2*Math.floorMod((int)Math.round(dy*2),2));}
-        boolean trySr=mode==Fusion.Mode.DETAIL&&options.superResolution&&accepted.size()>=3&&Integer.bitCount(phases)>=3&&w<=32767&&h<=32767;
+        boolean srRequested=mode==Fusion.Mode.DETAIL&&options.superResolution;
+        boolean trySr=srRequested&&accepted.size()>=3&&Integer.bitCount(phases)>=3&&w<=32767&&h<=32767;
+        String srReason=!srRequested?"not_requested":accepted.size()<3?"insufficient_frames":Integer.bitCount(phases)<3?"insufficient_global_phase_diversity":w>32767||h>32767?"dimensions_exceed_jpeg_limit":"candidate";
+        int pilotPasses=0,pilotSamples=0;
+        if(trySr){
+            // Check native-pixel observations before allocating 2x raster or shrinking tiles.
+            for(double[] point:new double[][]{{.25,.25},{.5,.5},{.75,.75}}){
+                check.run();int tw=Math.min(128,w),th=Math.min(128,h),l=clamp((int)(w*point[0])-tw/2,0,w-tw),t=clamp((int)(h*point[1])-th/2,0,h-th);
+                phase=System.nanoTime();int[] base=ref.read(l,t,tw,th);timing.regionDecode+=System.nanoTime()-phase;
+                DiskSuperResolution pilot=new DiskSuperResolution(base,tw,th);
+                for(int j=0;j<accepted.size();j++)warp(accepted.get(j),maps.get(j),l,t,tw,th,pw,ph,base,check,timing,pilot);
+                phase=System.nanoTime();if(pilot.preflight(check)>=.60)pilotPasses++;pilotSamples++;timing.development+=System.nanoTime()-phase;
+            }
+            if(pilotPasses<2){trySr=false;srReason="insufficient_local_pilot_support";}
+        }
+        if(trySr)tile=Math.min(tile,128);
         File srRaster=new File(raster.getParentFile(),raster.getName()+".sr");double srArea=0;
         int total=((w+tile-1)/tile)*((h+tile-1)/tile),done=0;double sumWeight=0;CoverageGrid coverage=stages==null?null:new CoverageGrid(w,h);
         try(RandomAccessFile out=new RandomAccessFile(raster,"rw");RandomAccessFile srOut=trySr?new RandomAccessFile(srRaster,"rw"):null){out.setLength((long)w*h*4);if(srOut!=null)srOut.setLength((long)w*h*16);byte[] line=new byte[tile*8];
@@ -41,8 +56,9 @@ public final class DiskFusion {
             }
         }catch(IOException|RuntimeException|Error ex){srRaster.delete();throw ex;}
         double srCoverage=srArea/((long)w*h);boolean srApplied=trySr&&srCoverage>=.70;
+        if(trySr)srReason=srApplied?"applied":"insufficient_final_tile_coverage";
         if(srApplied){try{java.nio.file.Files.move(srRaster.toPath(),raster.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);}catch(IOException ex){srRaster.delete();throw ex;}}else srRaster.delete();
-        return new Result(srApplied?w*2:w,srApplied?h*2:h,accepted.size()+1,bracketed,sumWeight/((long)w*h),indices.stream().mapToInt(Integer::intValue).toArray(),coverage,timing,srApplied,srCoverage);
+        return new Result(srApplied?w*2:w,srApplied?h*2:h,accepted.size()+1,bracketed,sumWeight/((long)w*h),indices.stream().mapToInt(Integer::intValue).toArray(),coverage,timing,srApplied,srCoverage,tile,srReason,pilotPasses,pilotSamples);
     }
     private static int correct(int p,byte[] map,int w,int h,double x,double y){x=Math.max(0,Math.min(w-1,x));y=Math.max(0,Math.min(h-1,y));int a=(int)x,b=(int)y,c=Math.min(w-1,a+1),d=Math.min(h-1,b+1);double u=x-a,v=y-b;int q=(int)Math.round((1-v)*((1-u)*map[b*w+a]+u*map[b*w+c])+v*((1-u)*map[d*w+a]+u*map[d*w+c]));return 0xff000000|clamp(((p>>16)&255)+q,0,255)<<16|clamp(((p>>8)&255)+q,0,255)<<8|clamp((p&255)+q,0,255);}
     private static final class Warp {final int[] pixels;final byte[] confidence;Warp(int[] p,byte[] c){pixels=p;confidence=c;}}
@@ -57,8 +73,13 @@ public final class DiskFusion {
         FineTileAlignment fine=null;
         if(reference!=null&&Math.max(sx,sy)>1.5){byte[] luma=new byte[raw.length];for(int i=0;i<raw.length;i++)luma[i]=(byte)NoiseMap.luma(raw[i]);ThreadLocal<double[]> position=ThreadLocal.withInitial(()->new double[2]);fine=new FineTileAlignment(reference,w,h,l,t,(xx,yy)->{double px=(l+xx+.5)/sx-.5,py=(t+yy+.5)/sy-.5;double[] pos=position.get();m.map(px,py,pos);return sampleLuma(luma,rw,rh,(pos[0]+.5)*sx-.5-a,(pos[1]+.5)*sy-.5-b);},check);}
         final FineTileAlignment field=fine;byte[] confidence=field==null?null:new byte[w*h];int[] observations=sr==null?null:new int[w*h];
-        ParallelBands.sum(w,h,(start,end)->{double[] pos=new double[2];for(int y=start;y<end;y++){check.run();for(int x=0;x<w;x++){double xx=l+x,yy=t+y,dx=field==null?0:field.x(xx,yy),dy=field==null?0:field.y(xx,yy),px=(xx+dx+.5)/sx-.5,py=(yy+dy+.5)/sy-.5;int i=y*w+x;m.map(px,py,pos);double u=(pos[0]+.5)*sx-.5-a,v=(pos[1]+.5)*sy-.5-b;out[i]=CubicSample.sample(raw,rw,rh,u,v);float conf=field==null?1:field.confidence(xx,yy);if(confidence!=null)confidence[i]=(byte)Math.round(255*conf);
+        final Runtime runtime=Runtime.getRuntime();
+        final long freeHeap=runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory());
+        final boolean nativeWarp=sr==null&&NativeRegistration.available()&&freeHeap>(long)w*h*16+16*1048576L;
+        final double[] ux=nativeWarp?new double[w*h]:null,vy=nativeWarp?new double[w*h]:null;
+        ParallelBands.sum(w,h,(start,end)->{double[] pos=new double[2];for(int y=start;y<end;y++){check.run();for(int x=0;x<w;x++){double xx=l+x,yy=t+y,dx=field==null?0:field.x(xx,yy),dy=field==null?0:field.y(xx,yy),px=(xx+dx+.5)/sx-.5,py=(yy+dy+.5)/sy-.5;int i=y*w+x;m.map(px,py,pos);double u=(pos[0]+.5)*sx-.5-a,v=(pos[1]+.5)*sy-.5-b;if(nativeWarp){ux[i]=u;vy[i]=v;}else out[i]=CubicSample.sample(raw,rw,rh,u,v);float conf=field==null?1:field.confidence(xx,yy);if(confidence!=null)confidence[i]=(byte)Math.round(255*conf);
             if(observations!=null&&out[i]>=0&&conf>=.55&&Math.abs(NoiseMap.luma(out[i])-NoiseMap.luma(reference[i]))<=22){int ix=(int)Math.round(u),iy=(int)Math.round(v);if(ix>=0&&iy>=0&&ix<rw&&iy<rh){double du=ix-u,dv=iy-v,ox=m.cos*du+m.sin*dv*sx/sy,oy=-m.sin*du*sy/sx+m.cos*dv;observations[i]=DiskSuperResolution.observation(NoiseMap.luma(raw[iy*rw+ix]),ox,oy,Math.round(conf*127));}}}}return 0;});
+        if(nativeWarp){check.run();if(NativeRegistration.resample(raw,rw,rh,ux,vy,out))timing.nativeWarpTiles++;else ParallelBands.sum(w,h,(start,end)->{for(int y=start;y<end;y++){check.run();for(int x=0;x<w;x++){int i=y*w+x;out[i]=CubicSample.sample(raw,rw,rh,ux[i],vy[i]);}}return 0;});check.run();}
         if(sr!=null)sr.add(observations);
         if(confidence!=null)for(int i=0;i<confidence.length;i+=16)if(out[i]>=0){timing.confidenceSum+=confidence[i]&255;timing.confidenceCount++;}
         timing.alignment+=System.nanoTime()-phase;return new Warp(out,confidence);

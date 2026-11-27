@@ -12,6 +12,14 @@ public final class DiskSuperResolution {
  public static int observation(int luma,double dx,double dy,int weight){if(weight<=0||Math.abs(dx)>.85||Math.abs(dy)>.85)return 0;int x=(int)Math.round(dx*64),y=(int)Math.round(dy*64);return 0x80000000|(Math.min(127,weight)<<24)|((y&255)<<16)|((x&255)<<8)|(luma&255);}
  public void add(int[] a){if(a.length!=w*h)throw new IllegalArgumentException();observations.add(a);int[] bins=new int[4];int count=0;for(int i=0;i<a.length;i+=37)if(a[i]<0){int px=Math.floorMod(Math.round(((byte)(a[i]>>>8))/32f),2),py=Math.floorMod(Math.round(((byte)(a[i]>>>16))/32f),2);bins[px+2*py]++;count++;}if(count>0)for(int b=0;b<4;b++)if(bins[b]>=Math.max(2,count/8))phases|=1<<b;}
  public double support(){return supported;}
+ /** Coverage-only check without reconstruction. */
+ public double preflight(Runnable check){
+    if(observations.size()<4||Integer.bitCount(phases)<3)return 0;
+    int n=sw*sh;float[] sums=new float[n],weights=new float[n];
+    for(int[] a:observations)project(a,null,sums,weights,check);
+    int covered=0;for(float weight:weights)if(weight>=.18f)covered++;
+    return covered/(double)n;
+ }
  public int[] reconstruct(int[] neutral,int[] developed,Runnable check){if(neutral.length!=w*h||developed.length!=w*h)throw new IllegalArgumentException();int n=sw*sh;float[] prior=new float[n],estimate=new float[n],sums=new float[n],weights=new float[n];
   for(int y=0;y<sh;y++){check.run();for(int x=0;x<sw;x++){double rx=Math.max(0,Math.min(w-1,(x+.5)*.5-.5)),ry=Math.max(0,Math.min(h-1,(y+.5)*.5-.5));prior[y*sw+x]=NoiseMap.luma(CubicSample.sample(neutral,w,h,rx,ry));}}
   boolean diverse=observations.size()>=4&&Integer.bitCount(phases)>=3;

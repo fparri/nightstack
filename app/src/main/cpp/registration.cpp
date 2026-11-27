@@ -34,7 +34,7 @@ double cost(const int16_t* a,const int16_t* b,int w,int x,int y,double dx,double
     }return n<25?std::numeric_limits<double>::infinity():sum/n;
 }
 }
-extern "C" JNIEXPORT jint JNICALL Java_it_nightstack_camera_NativeRegistration_version(JNIEnv*,jclass){return 1;}
+extern "C" JNIEXPORT jint JNICALL Java_it_nightstack_camera_NativeRegistration_version(JNIEnv*,jclass){return 2;}
 extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistration_refine(JNIEnv* env,jclass,jshortArray ja,jshortArray jb,jint w,jint h,jint left,jint top,jint gx,jint gy,jint nx,jint ny,jfloatArray jdx,jfloatArray jdy,jfloatArray jc){
     const int64_t pixels=int64_t(w)*h,cells=int64_t(nx)*ny;
     if(w<1||h<1||nx<1||ny<1||pixels>2000000||cells>100000||env->GetArrayLength(ja)!=pixels||env->GetArrayLength(jb)!=pixels||env->GetArrayLength(jdx)!=cells||env->GetArrayLength(jdy)!=cells||env->GetArrayLength(jc)!=cells)return JNI_FALSE;
@@ -49,4 +49,29 @@ extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistrati
         }
         env->SetFloatArrayRegion(jdx,0,cells,dx.data());env->SetFloatArrayRegion(jdy,0,cells,dy.data());env->SetFloatArrayRegion(jc,0,cells,conf.data());return env->ExceptionCheck()?JNI_FALSE:JNI_TRUE;
     }catch(...){return JNI_FALSE;}
+}
+
+// Catmull-Rom table matches Java's fixed-point weights exactly.
+namespace {
+struct CubicWeights {
+ int v[256][4];
+ CubicWeights(){for(int i=0;i<256;++i){double t=i/256.,t2=t*t,t3=t2*t;auto& a=v[i];a[0]=int(std::floor(256*(-.5*t+t2-.5*t3)+.5));a[1]=int(std::floor(256*(1-2.5*t2+1.5*t3)+.5));a[2]=int(std::floor(256*(.5*t+2*t2-1.5*t3)+.5));a[3]=256-a[0]-a[1]-a[2];}}
+};
+int cubicPixel(const jint* p,int w,int h,double x,double y){
+ if(!std::isfinite(x)||!std::isfinite(y)||x<0||y<0||x>w-1||y>h-1)return -1;
+ int a=int(x),b=int(y),fx=std::min(255,int((x-a)*256)),fy=std::min(255,int((y-b)*256));
+ if(fx==0&&fy==0)return p[b*w+a]&0xffffff;
+ static const CubicWeights table;const int* wx=table.v[fx];const int* wy=table.v[fy];
+ int xs[4]={std::max(0,a-1),a,std::min(w-1,a+1),std::min(w-1,a+2)};
+ int ys[4]={std::max(0,b-1)*w,b*w,std::min(h-1,b+1)*w,std::min(h-1,b+2)*w};int rgb=0;
+ for(int s=0;s<24;s+=8){int total=0;for(int j=0;j<4;++j){int row=0;for(int i=0;i<4;++i)row+=wx[i]*int((uint32_t(p[ys[j]+xs[i]])>>s)&255);total+=wy[j]*row;}
+ int p0=(uint32_t(p[ys[1]+xs[1]])>>s)&255,p1=(uint32_t(p[ys[1]+xs[2]])>>s)&255,p2=(uint32_t(p[ys[2]+xs[1]])>>s)&255,p3=(uint32_t(p[ys[2]+xs[2]])>>s)&255;
+ int lo=std::min({p0,p1,p2,p3}),hi=std::max({p0,p1,p2,p3});rgb|=std::max(lo,std::min(hi,(total+32768)>>16))<<s;
+ }return rgb;
+}
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistration_cubic(JNIEnv* env,jclass,jintArray jp,jint w,jint h,jdoubleArray jx,jdoubleArray jy,jintArray jo){
+ int n=env->GetArrayLength(jo);if(w<=0||h<=0||int64_t(w)*h!=env->GetArrayLength(jp)||n!=env->GetArrayLength(jx)||n!=env->GetArrayLength(jy)||n>2000000)return JNI_FALSE;
+ try{std::vector<jint> raw(size_t(w)*h),out(n);std::vector<jdouble> x(n),y(n);env->GetIntArrayRegion(jp,0,raw.size(),raw.data());env->GetDoubleArrayRegion(jx,0,n,x.data());env->GetDoubleArrayRegion(jy,0,n,y.data());if(env->ExceptionCheck())return JNI_FALSE;
+ for(int i=0;i<n;++i)out[i]=cubicPixel(raw.data(),w,h,x[i],y[i]);env->SetIntArrayRegion(jo,0,n,out.data());return env->ExceptionCheck()?JNI_FALSE:JNI_TRUE;}catch(...){return JNI_FALSE;}
 }

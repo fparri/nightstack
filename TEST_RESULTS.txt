@@ -1,3 +1,5 @@
+NightStack 0.11.0 — verified desktop tests
+Final ordinary JVM and JNI suite (exit 0):
 NATURAL maximum artificial tile-boundary jump: 0
 NIGHT maximum artificial tile-boundary jump: 0
 HDR maximum artificial tile-boundary jump: 1
@@ -14,6 +16,7 @@ PASS: cancellation and memory budget
 PASS: 512k-pixel fusion and develop fallback; hash=-1543825461
 PASS: identical output with 1 and 4 available processors
 PASS: native resolution policy, 8 EXIF orientations, region geometry, pan bounds, anchored zoom
+PASS: adaptive capture, EV bounds, preview fallback, raster selection/budget
 Texture amplitude old 0.829 / new 0.894
 PASS: flat MSE 57.73 -> 21.35; textured region old 23.85 / new 39.65
 PASS: texture-gated residual alignment
@@ -21,16 +24,49 @@ PASS: all 3 tiled stage JPEGs, mean frame weight 1.98
 PASS: tiled fusion 513x387, 3 frames, JPEG decoded, MSE 2.089
 PASS: tiled HDR recognizes exposure variation and writes full raster
 PASS: cache budget and cancellation
-PASS: 12 MP, 8 frames under -Xmx128m; raster 48000000 bytes, JPEG 4936498 bytes, largest reference region 147456 px, 54.4 s
 PASS: bicubic invariants, confidence weighting, raw cache exactness/cleanup, JPEG quality levels, lossless PNG
 SR analytic texture, bicubic MSE 12.284, reconstruction 1.561, coverage 1.000
 PASS: integrated tiled SR 512x384, 1.000 tile coverage
 PASS: RGB pyramid identity, invalid HDR, SR reconstruction and native fallback
-Java 0.112 s
-C++ JNI (NEON on ARM64) 0.052 s
-PASS: native C++ registration parity (-3190334148149195526)
+Java 0.209 s
+C++ JNI 0.138 s
+PASS: native C++ registration parity (-2542787993755176695)
 
-Final settings/replay changes: all short JVM/native tests passed again (NativeParityTest: Java 0.107 s, C++ 0.056 s, same hash). Host x86-64, not NEON.
-Shader: Mesa llvmpipe OpenGL ES 3.2, compile/link passed; dispatch of 1440 pixels matched Python CPU reference exactly (confidence/invalid samples included). Android wrapper not executed.
-Real benchmarks (concurrent with large test): 12 MP, 8/8 accepted both. A total 32.87s, B total 28.57s. Multifrequency enabled; quality metrics practically identical to 0.9.0; not demonstrated faster end-to-end. See separate results ZIP. GPU not used for the two photographic replays.
-No Android SDK/NDK or smartphone present. Android compilation, actual NEON path, actual GPU wrapper and 12→48 MP SR remain unvalidated. No external runtime dependencies.
+Constrained 12 MP test during development, before final minor cache/UI refinements:
+PASS: 12 MP, 8 frames under -Xmx128m; raster 48000000 bytes, JPEG 4936498 bytes, largest reference region 147456 px, 104.2 s
+The native parity suite includes 32,000 bicubic coordinates, bit-exact against Java.
+Java Android sources parsed with JDK 17 (37 files), syntax only.
+
+Real archive replays, desktop CPU/JNI, no Android acquisition or GPU; timings overlap other jobs and must not be compared to phone timing:
+SR
+3000x4000; 8/8 accepted; mean weight 7.5587; decode 1.50s; fusion 40.94s; encode 1.36s; total 43.79s
+Registration: C++ JNI; SR applied: false; tile coverage 0.000
+SR reason: insufficient_global_phase_diversity; tile: 512; pilot: 0/0
+previewRegistration: 1.817 s
+regionDecode: 5.675 s
+alignment: 22.488 s
+accumulation: 7.309 s
+development: 3.464 s
+rasterWrite: 0.147 s
+CPU
+3000x4000; 8/8 accepted; mean weight 7.0010; decode 2.21s; fusion 61.74s; encode 1.46s; total 65.40s
+Registration: C++ JNI; SR applied: false; tile coverage 0.000
+SR reason: not_requested; tile: 512; pilot: 0/0
+previewRegistration: 2.539 s
+regionDecode: 8.461 s
+alignment: 26.885 s
+accumulation: 7.352 s
+development: 16.288 s
+rasterWrite: 0.169 s
+HDR
+3000x4000; 8/8 accepted; mean weight 6.8571; decode 2.24s; fusion 33.47s; encode 1.47s; total 37.19s
+Registration: C++ JNI; SR applied: false; tile coverage 0.000
+SR reason: not_requested; tile: 512; pilot: 0/0
+previewRegistration: 2.281 s
+regionDecode: 4.376 s
+alignment: 9.085 s
+accumulation: 14.061 s
+development: 3.513 s
+rasterWrite: 0.114 s
+
+Android SDK/NDK build, actual UI, ARM/NEON and GLES on phone not tested in this session.

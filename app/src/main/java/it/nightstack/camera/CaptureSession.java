@@ -1,0 +1,24 @@
+package it.nightstack.camera;
+
+import java.io.File;
+import java.util.ArrayList;
+
+/** One burst: immutable capture choices, runtime measurements and owned cache files. */
+final class CaptureSession {
+        final int total,rotation,maxPixels; final Fusion.Mode mode;
+        int exactWidth,exactHeight,tile; long cacheCap; boolean disk,benchmark,benchmarkLossless,decodedCacheRequested,decodedCacheUsed; long decodedCacheNanos; String decodedCacheNote="",gpuTemporalNote=""; int gpuTemporalDispatches; long startNanos=System.nanoTime(); int jpegQuality=96; long acquisitionNanos,processingNanos,encodeNanos; DiskFusion.Timing timing; double superCoverage; String srReason="not_requested"; int srPilotPasses; int srPilotSamples;
+        int baseEv,minEv,maxEv,selectedMaxFrames; boolean adaptiveHdr; SmartCapturePolicy.Scene scene; int thermalStart=-1,thermalEnd=-1;float evStep;boolean bracketAvailable,baseEvKnown,exifWarning,gpuRequested,gpuUsed;
+        volatile boolean cancelled;
+        int captured,serial,movingWindows;
+        Fusion fusion; // accessed only on worker
+        final ArrayList<Shot> shots=new ArrayList<>();
+        final Fusion.Options options;final boolean lockFocus,lockWhite,keepOriginal;
+        boolean focusPending=false;String previousFocus;
+        File folder;
+        void cleanup(){for(Shot x:shots)x.file.delete();shots.clear();if(folder!=null){File[] files=folder.listFiles();if(files!=null)for(File f:files)f.delete();folder.delete();folder=null;}fusion=null;}
+        CaptureSession(int n,int rotation,Fusion.Mode mode,int maxPixels,Fusion.Options options,boolean af,boolean awb,boolean original){this.total=n;this.rotation=rotation;this.mode=mode;this.maxPixels=maxPixels;this.options=options;lockFocus=af;lockWhite=awb;keepOriginal=original;}
+        static final class Shot {
+        final File file;final double ev,score;
+        Shot(File f,double ev,double score){this.file=f;this.ev=ev;this.score=score;}
+    }
+}
