@@ -22,5 +22,19 @@ public final class Camera2Policy {
     }
     public static boolean matches(Plan p,Long ns,Integer iso,Integer ae){return p==null||ns!=null&&iso!=null&&ae!=null&&ae==0&&Math.abs((double)ns-p.ns)<=Math.max(2_000_000,p.ns*.1)&&Math.abs((double)iso-p.iso)<=Math.max(20,p.iso*.1);}
     public static boolean focusConsistent(Float reference,Float current){return reference==null||current==null||Math.abs(reference-current)<=Math.max(.25f,Math.abs(reference)*.15f);}
+    /** Extra frames only in stable, dark, direct-YUV automatic capture. Never exceed storage budget. */
+    public static int extendedCount(int base,int ceiling,boolean eligible,boolean stable,boolean dark,int w,int h,boolean benchmark,long budget){
+        if(!eligible||!stable||!dark||ceiling<=base)return base;
+        for(int n=Math.min(24,ceiling);n>base;n--)if(requiredBytes(w,h,n,benchmark)<=budget)return n;
+        return base;
+    }
+    /** Separate short anchor group: do not feed a different ISP exposure into the normal fusion. */
+    public static Plan shortAnchor(Plan main,long minNs){
+        if(main==null||main.ns<100_000_000L)return null;
+        long ns=Math.max(minNs,main.ns/4);return ns<main.ns/2?new Plan(ns,main.iso):null;
+    }
+    public static boolean coherentFrames(Long[] times,Integer[] isos,Integer[] boosts){
+        if(times.length==0||times.length!=isos.length||times.length!=boosts.length)return false;double first=-1;for(int i=0;i<times.length;i++){if(times[i]==null||isos[i]==null||times[i]<=0||isos[i]<=0)return false;int boost=boosts[i]==null||boosts[i]<=0?100:boosts[i];double p=times[i]*(double)isos[i]*boost;if(first<0)first=p;else if(Math.abs(Math.log(p/first))>Math.log(1.15))return false;}return true;
+    }
     public static long requiredBytes(int w,int h,int frames,boolean benchmark){return Math.multiplyExact((long)w*h,8L+3L*frames+(benchmark?24L:0L))+32*1048576L;}
 }

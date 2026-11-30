@@ -16,7 +16,7 @@ public final class Fusion {
     private final Mode mode;
     public static final class Options {
         public final int sharp,noise,hdr,ghost,srScaleQuarter;
-        public final boolean best,rotation,superResolution,multiBand,adaptiveNight,highPrecision; public final int nightIso; public final double nightExposure;
+        public final boolean best,rotation,superResolution,multiBand,adaptiveNight,highPrecision,nativeYuv,adaptiveSpatial; public final int nightIso; public final double nightExposure;
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution){this(sharp,noise,hdr,ghost,best,rotation,superResolution,true);}
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand){
             this(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,false,0,0);
@@ -25,14 +25,16 @@ public final class Fusion {
             this(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,8);
         }
         public Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand,boolean adaptiveNight,int nightIso,double nightExposure,int scaleQuarter){
-            this(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,scaleQuarter,false);
+            this(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,scaleQuarter,false,false,false);
         }
-        private Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand,boolean adaptiveNight,int nightIso,double nightExposure,int scaleQuarter,boolean highPrecision){
-            this.highPrecision=highPrecision;
+        private Options(int sharp,int noise,int hdr,int ghost,boolean best,boolean rotation,boolean superResolution,boolean multiBand,boolean adaptiveNight,int nightIso,double nightExposure,int scaleQuarter,boolean highPrecision,boolean nativeYuv,boolean adaptiveSpatial){
+            this.highPrecision=highPrecision;this.nativeYuv=nativeYuv;this.adaptiveSpatial=adaptiveSpatial;
             this.srScaleQuarter=scaleQuarter==0||scaleQuarter==5||scaleQuarter==6?scaleQuarter:8;
             this.adaptiveNight=adaptiveNight;this.nightIso=Math.max(0,nightIso);this.nightExposure=Double.isFinite(nightExposure)?Math.max(0,nightExposure):0;this.multiBand=multiBand;this.sharp=clamp(sharp,0,100);this.noise=clamp(noise,0,100);this.hdr=clamp(hdr,0,100);this.ghost=clamp(ghost,0,100);this.best=best;this.rotation=rotation;this.superResolution=superResolution;
         }
-        public Options preciseNight(){return new Options(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,srScaleQuarter,true);}
+        public Options preciseNight(){return new Options(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,srScaleQuarter,true,false,false);}
+        public Options nativeYuvNight(){return new Options(sharp,noise,hdr,ghost,best,rotation,false,false,adaptiveNight,nightIso,nightExposure,srScaleQuarter,true,true,false);}
+        public Options adaptiveSpatialNight(){return new Options(sharp,noise,hdr,ghost,best,rotation,false,false,adaptiveNight,nightIso,nightExposure,srScaleQuarter,true,true,true);}
         public static Options defaults(){return new Options(35,50,65,70,true,true,false);}
     }
     private final Options options;

@@ -4,7 +4,9 @@ import java.nio.file.Files;
 /** Camera1 NV21 direct input. BT.601 selectable-range YUV to RGB, without JPEG in fusion. */
 public final class Nv21Source implements DiskFusion.Source {
     public enum Range { FULL, LIMITED }
-    private final Range range;
+    private final Range range; private double reliability=1;
+    public Nv21Source reliability(double value){reliability=Double.isFinite(value)?Math.max(.15,Math.min(1,value)):1;return this;}
+    double reliability(){return reliability;} Range range(){return range;}
     private final File file;private final byte[] data;private final int rw,rh,rotation,w,h;
     public Nv21Source(File f,int rw,int rh,int rotation)throws IOException{this(f,rw,rh,rotation,Range.FULL);}
     public Nv21Source(File f,int rw,int rh,int rotation,Range range)throws IOException{this(null,f,rw,rh,rotation,range);if(f.length()!=length(rw,rh))throw new IOException("NV21 size mismatch");}
@@ -20,15 +22,20 @@ public final class Nv21Source implements DiskFusion.Source {
     /** Compare matching unrotated RGB samples from the platform JPEG converter. This calibrates agreement, not sensor colorimetry. */
     public static Range calibrate(byte[] bytes,int w,int h,int[] reference)throws IOException{if(reference.length!=w*h)throw new IOException("NV21 calibration dimensions");Nv21Source full=new Nv21Source(bytes,w,h,0,Range.FULL),limited=new Nv21Source(bytes,w,h,0,Range.LIMITED);long a=0,b=0;int n=0;for(int y=2;y<h-2;y+=13)for(int x=2;x<w-2;x+=13){int ref=reference[y*w+x];a+=error(ref,full.pixel(bytes,x,y));b+=error(ref,limited.pixel(bytes,x,y));n++;}return n>0&&b+3L*n<a?Range.LIMITED:Range.FULL;}
     private static int error(int a,int b){return Math.abs((a>>16&255)-(b>>16&255))+Math.abs((a>>8&255)-(b>>8&255))+Math.abs((a&255)-(b&255));}
-    public int[] read(int x,int y,int ww,int hh)throws IOException{
+    public int[] read(int x,int y,int ww,int hh)throws IOException{return readRegion(x,y,ww,hh,false);}
+    int[] readYuv(int x,int y,int ww,int hh)throws IOException{return readRegion(x,y,ww,hh,true);}
+    private int[] readRegion(int x,int y,int ww,int hh,boolean yuv)throws IOException{
         if(x<0||y<0||ww<1||hh<1||x+ww>w||y+hh>h)throw new IllegalArgumentException("NV21 region");
-        int[] out=new int[ww*hh];if(data!=null){for(int j=0;j<hh;j++)for(int i=0;i<ww;i++)out[j*ww+i]=pixel(data,x+i,y+j);return out;}
+        int[] out=new int[ww*hh];if(data!=null){for(int j=0;j<hh;j++)for(int i=0;i<ww;i++)out[j*ww+i]=yuv?packed(data,rw,rh,rawX(x+i,y+j),rawY(x+i,y+j)):pixel(data,x+i,y+j);return out;}
         // Read just the Y and interleaved VU rows of the source rectangle; expand to even chroma boundaries.
         int x1=rawX(x,y),x2=rawX(x+ww-1,y+hh-1),y1=rawY(x,y),y2=rawY(x+ww-1,y+hh-1);
         int l=Math.min(x1,x2)&~1,t=Math.min(y1,y2)&~1,r=(Math.max(x1,x2)+2)&~1,b=(Math.max(y1,y2)+2)&~1,bw=r-l,bh=b-t;
         byte[] tile=new byte[bw*bh*3/2];try(RandomAccessFile in=new RandomAccessFile(file,"r")){if(in.length()!=length(rw,rh))throw new IOException("NV21 truncated");for(int j=0;j<bh;j++){in.seek((long)(t+j)*rw+l);in.readFully(tile,j*bw,bw);}for(int j=0;j<bh/2;j++){in.seek((long)rw*rh+(long)(t/2+j)*rw+l);in.readFully(tile,bw*bh+j*bw,bw);}}
-        for(int j=0;j<hh;j++)for(int i=0;i<ww;i++){int u=rawX(x+i,y+j)-l,v=rawY(x+i,y+j)-t,k=bw*bh+(v/2)*bw+(u&~1);out[j*ww+i]=rgb(tile[v*bw+u]&255,(tile[k+1]&255)-128,(tile[k]&255)-128,range);}return out;
+        for(int j=0;j<hh;j++)for(int i=0;i<ww;i++){int u=rawX(x+i,y+j)-l,v=rawY(x+i,y+j)-t,k=bw*bh+(v/2)*bw+(u&~1);out[j*ww+i]=yuv?packed(tile,bw,bh,u,v):rgb(tile[v*bw+u]&255,(tile[k+1]&255)-128,(tile[k]&255)-128,range);}return out;
     }
+    // Packed Y,U,V transport for the existing channel-independent warp, no RGB conversion.
+    private static int packed(byte[] a,int w,int h,int x,int y){int k=w*h+(y/2)*w+(x&~1);return (a[y*w+x]&255)<<16|(a[k+1]&255)<<8|(a[k]&255);}
+    int[] previewY(int ww,int hh)throws IOException{byte[] b=bytes();int[] out=new int[ww*hh];for(int j=0;j<hh;j++)for(int i=0;i<ww;i++){int x=Math.min(w-1,(int)((i+.5)*w/ww)),y=Math.min(h-1,(int)((j+.5)*h/hh));int z=b[rawY(x,y)*rw+rawX(x,y)]&255;out[j*ww+i]=z*0x010101;}return out;}
     private int rawX(int x,int y){return switch(rotation){case 90->y;case 180->rw-1-x;case 270->rw-1-y;default->x;};}
     private int rawY(int x,int y){return switch(rotation){case 90->rh-1-x;case 180->rh-1-y;case 270->x;default->y;};}
     public int[] preview(int ww,int hh)throws IOException{byte[] b=bytes();int[] out=new int[ww*hh];for(int j=0;j<hh;j++)for(int i=0;i<ww;i++)out[j*ww+i]=pixel(b,Math.min(w-1,(int)((i+.5)*w/ww)),Math.min(h-1,(int)((j+.5)*h/hh)));return out;}

@@ -1,5 +1,26 @@
 # Changelog NightStack
 
+## 0.20.0 – Camera2 Native Capture
+
+- Anteprima Camera2 persistente sperimentale con sessione SurfaceTexture + ImageReader; bootstrap Camera1, fallback e ritorno al percorso precedente se non compatibile. Metadati AF/AE freschi e regioni di misura conservate.
+- Raffica automatica Notte YUV fino a 24 fotogrammi, vincolata da stabilità, luce, temperatura, coerenza e cache; registrazione per gruppi sullo stesso riferimento. Test regionale 24/24 accettati e peso 24.
+- Due ancore brevi opzionali in benchmark, con richieste/risultati; non fuse, per futura calibrazione fotometrica. Nuova diagnostica anteprima/ancore. Nessun nuovo algoritmo Lucas-Kanade.
+- Replay reale 12 MP di cinque frame identico byte per byte alla 0.19; suite JVM/JNI superata. VersionCode 21, API e firma invariate, zero dipendenze esterne. APK Android e collaudo telefono non eseguiti.
+
+## 0.19.0 – Adaptive Spatial Fusion
+
+- Sviluppo YUV frazionario direzionale sperimentale, due scale luma, stima locale del numero efficace di campioni e filtro congiunto Y/UV sul reticolo cromatico nativo. Accumulo e registrazione precedenti invariati.
+- Nuovo interruttore nel Laboratorio, disattivato di default; ripristino impostazioni corretto per i due interruttori YUV. Report e replay compatibili con le versioni precedenti; fusione neutra preservata nelle fasi benchmark.
+- Test sintetici per rumore, texture, contorni isoluminanti, valori costanti, cancellazione e percorso regionale; replay reale 12 MP a 128 MiB. Beneficio reale non netto: percorso opzionale.
+- VersionCode 20, zero dipendenze esterne, Camera2/Camera1 invariati. APK Android e collaudo telefono non eseguiti.
+
+## 0.18.0 – Native YUV Fusion Lab
+
+- Percorso Notte Camera2 YUV diretto sperimentale, attivabile nel Laboratorio; percorso 0.17 predefinito. Registrazione su Y e warp JNI esistente, somme float separate Y e UV 4:2:0, MAD locale, gate direzionale di residui e confidenza, sviluppo frazionario condiviso.
+- Giroscopio sincronizzato sulle finestre d'esposizione quando la timebase coincide; misura copertura e peso per frame; integrazione limitata ai campioni disponibili, nessun rigetto esclusivamente gyro.
+- Replay NV21 su disco e ripristino pesi per frame; test stride, rotazione, rifiuto locale, 32-frame accumulatori e gyro. UI invariata salvo interruttore sperimentale nel Laboratorio; massimo 12 frame invariato.
+- VersionCode 19; firma, applicationId e zero dipendenze esterne invariati. Nuova acquisizione, kernel anisotropi completi, esposizioni miste, anteprima Camera2 nativa e accelerazione NEON nuova rimandati. Compilazione Android e collaudo sul dispositivo non eseguiti.
+
 ## 0.17.0 – Camera2 Computational Engine
 
 - Camera2 YUV preferenziale per la fotocamera principale, handoff esclusivo con anteprima Camera1, fallback singolo e diagnostica.

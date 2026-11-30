@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-javac --release 17 -d "$TMP" app/src/main/java/it/nightstack/camera/{Camera2Policy,YuvPacking,ParetoPolicy,SmartCapturePolicy,Fusion,NightDevelop,NoiseMap,ParallelBands,DirectionMap,LocalAlignment,AdaptiveDevelop,TextureDevelop,TemporalBands,FrequencyDevelop,ExposureGuide,MultiscaleExposure,MemoryBudget,ResolutionPolicy,CompareGeometry,CachePolicy,BenchmarkStages,CoverageGrid,FineTileAlignment,NativeRegistration,CubicSample,DecodedRasterSource,DiskSuperResolution,Nv21Source,DiskFusion,StreamingJpeg,StreamingPng}.java tests/FusionTest.java tests/Engine2Test.java tests/Engine3Test.java tests/ResolutionCompareTest.java tests/DiskFusionTest.java tests/TextureTest.java tests/RegistrationTest.java tests/AdvancedEngineTest.java tests/NativeParityTest.java tests/SmartCaptureTest.java tests/WarpParityTest.java tests/ParetoPolicyTest.java tests/NightDevelopTest.java tests/Camera2PolicyTest.java tests/YuvPackingTest.java
+javac --release 17 -d "$TMP" app/src/main/java/it/nightstack/camera/{GyroWindow,Camera2Policy,YuvPacking,ParetoPolicy,SmartCapturePolicy,Fusion,NightDevelop,NoiseMap,ParallelBands,DirectionMap,LocalAlignment,AdaptiveDevelop,TextureDevelop,TemporalBands,FrequencyDevelop,ExposureGuide,MultiscaleExposure,MemoryBudget,ResolutionPolicy,CompareGeometry,CachePolicy,BenchmarkStages,CoverageGrid,FineTileAlignment,NativeRegistration,CubicSample,DecodedRasterSource,DiskSuperResolution,Nv21Source,YuvFusion,AdaptiveYuvDevelop,DiskFusion,StreamingJpeg,StreamingPng}.java tests/FusionTest.java tests/Engine2Test.java tests/Engine3Test.java tests/ResolutionCompareTest.java tests/DiskFusionTest.java tests/TextureTest.java tests/RegistrationTest.java tests/AdvancedEngineTest.java tests/NativeParityTest.java tests/SmartCaptureTest.java tests/WarpParityTest.java tests/ParetoPolicyTest.java tests/NightDevelopTest.java tests/Camera2PolicyTest.java tests/YuvPackingTest.java tests/YuvFusionTest.java tests/AdaptiveYuvDevelopTest.java
 java -cp "$TMP" FusionTest
 java -Djava.awt.headless=true -cp "$TMP" Engine2Test "$@"
 ONE=$(java -XX:ActiveProcessorCount=1 -cp "$TMP" Engine3Test)
@@ -17,6 +17,8 @@ java -cp "$TMP" SmartCaptureTest
 java -cp "$TMP" ParetoPolicyTest
 java -cp "$TMP" Camera2PolicyTest
 java -cp "$TMP" it.nightstack.camera.YuvPackingTest
+java -Xmx128m -cp "$TMP" it.nightstack.camera.YuvFusionTest
+java -Xmx128m -cp "$TMP" it.nightstack.camera.AdaptiveYuvDevelopTest
 java -Xmx128m -cp "$TMP" NightDevelopTest
 
 java -Xmx128m -Djava.awt.headless=true -cp "$TMP" TextureTest

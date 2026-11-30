@@ -5,8 +5,8 @@ import java.util.ArrayList;
 
 /** One burst: immutable capture choices, runtime measurements and owned cache files. */
 final class CaptureSession {
-        int total;final int plannedFrames,rotation,maxPixels;boolean adaptiveStop;String stopReason="planned_count"; final Fusion.Mode mode; Fusion.Mode requestedMode; int lookProfile=ParetoPolicy.MANUAL;
-        boolean camera2; String camera2Plan="",camera2Focus="",camera2Awb="",fallbackReason=""; long camera2BurstNanos; int camera2Rejected; final org.json.JSONArray camera2Metadata=new org.json.JSONArray(),camera2AllMetadata=new org.json.JSONArray();
+        int total;int plannedFrames,rotation,maxPixels;boolean adaptiveStop;String stopReason="planned_count"; final Fusion.Mode mode; Fusion.Mode requestedMode; int lookProfile=ParetoPolicy.MANUAL;
+        boolean camera2,persistentPreview,mixedAnchors; final java.util.ArrayList<File> anchorFiles=new java.util.ArrayList<>(); final org.json.JSONArray anchorMetadata=new org.json.JSONArray(); String anchorReason="not_requested", previewRestoreError="", previewNote=""; boolean nativeYuvRequested,adaptiveSpatialRequested; String camera2Plan="",camera2Focus="",camera2Awb="",fallbackReason=""; long camera2BurstNanos; int camera2Rejected; final org.json.JSONArray camera2Metadata=new org.json.JSONArray(),camera2AllMetadata=new org.json.JSONArray();
         boolean rapid; Nv21Source.Range nvRange=Nv21Source.Range.FULL; String nvRangeReason="not_applicable"; int nvRangeMode; String driverParameters="",driverScene="";
         int exactWidth,exactHeight,tile; long cacheCap; boolean disk,benchmark,benchmarkLossless,decodedCacheRequested,decodedCacheUsed; long decodedCacheNanos; String driverCapabilities=""; String decodedCacheNote="",gpuTemporalNote=""; int gpuTemporalDispatches; long startNanos=System.nanoTime(); int jpegQuality=96; long acquisitionNanos,processingNanos,encodeNanos; DiskFusion.Timing timing; double superCoverage; String srReason="not_requested"; int srPilotPasses; int srPilotSamples;
         int baseEv,minEv,maxEv,selectedMaxFrames; boolean adaptiveHdr; SmartCapturePolicy.Scene scene; int thermalStart=-1,thermalEnd=-1;float evStep;boolean bracketAvailable,baseEvKnown,exifWarning,gpuRequested,gpuUsed;
@@ -21,7 +21,7 @@ final class CaptureSession {
         void cleanup(){for(Shot x:shots){x.file.delete();if(x.raw!=null)x.raw.delete();}shots.clear();if(folder!=null){File[] files=folder.listFiles();if(files!=null)for(File f:files)f.delete();folder.delete();folder=null;}fusion=null;}
         CaptureSession(int n,int rotation,Fusion.Mode mode,int maxPixels,Fusion.Options options,boolean af,boolean awb,boolean original){this.total=n;this.plannedFrames=n;this.rotation=rotation;this.mode=mode;this.requestedMode=mode;this.maxPixels=maxPixels;this.options=options;lockFocus=af;lockWhite=awb;keepOriginal=original;}
         static final class Shot {
-        final File file,raw;final double ev,score;
+        final File file,raw;final double ev,score;double reliability=1;
         Shot(File f,File raw,double ev,double score){this.raw=raw;this.file=f;this.ev=ev;this.score=score;}
     }
 }
