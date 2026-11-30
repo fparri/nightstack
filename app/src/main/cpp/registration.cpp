@@ -111,7 +111,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistrati
  if(jc){if(e->GetArrayLength(jc)!=3)return JNI_FALSE;e->GetIntArrayRegion(jc,0,3,c);int count=c[0]*c[1];if(c[0]<2||c[1]<2||c[2]<1||count>100000||!read(jcx,cx,count)||!read(jcy,cy,count))return JNI_FALSE;}
  if(e->ExceptionCheck())return JNI_FALSE;
  auto blend=[](const std::vector<float>& g,int stride,int i,int j,float u,float v){int k=j*stride+i;return (1-v)*((1-u)*g[k]+u*g[k+1])+v*((1-u)*g[k+stride]+u*g[k+stride+1]);};
- auto band=[&](int begin,int end){for(int k=begin;k<end;++k){double xx=l+k%w,yy=t+k/w;float dx=0,dy=0,cf=1;
+ auto band=[&](int begin,int end){for(int k=begin,x=begin%w,y=begin/w;k<end;++k){double xx=l+x,yy=t+y;if(++x==w){x=0;++y;}float dx=0,dy=0,cf=1;
  if(jf){double u=xx/32.-f[2],v=yy/32.-f[3];int i=std::max(0,std::min(f[0]-2,int(std::floor(u)))),j=std::max(0,std::min(f[1]-2,int(std::floor(v))));float p=float(std::max(0.,std::min(1.,u-i))),q=float(std::max(0.,std::min(1.,v-j)));dx=blend(fx,f[0],i,j,p,q);dy=blend(fy,f[0],i,j,p,q);cf=blend(fc,f[0],i,j,p,q);conf[k]=static_cast<jbyte>(int(std::floor(cf*255.f+.5f)));}
  double px=(xx+dx+.5)/sx-.5,py=(yy+dy+.5)/sy-.5,mx=(m[4]-1)*.5,my=(m[5]-1)*.5;float ox=0,oy=0;
  if(jc){double ix=std::max(0.,std::min(m[4]-1,px)),iy=std::max(0.,std::min(m[5]-1,py));int i=std::min(c[0]-2,int(ix/c[2])),j=std::min(c[1]-2,int(iy/c[2]));float u=float((ix-i*c[2])/c[2]),v=float((iy-j*c[2])/c[2]);ox=blend(cx,c[0],i,j,u,v);oy=blend(cy,c[0],i,j,u,v);}

@@ -54,7 +54,9 @@ public final class Fusion {
     private boolean prealigned;
     private byte[] registrationConfidence;
     private int globalMedian=-1,globalBrackets=-1,globalP95=-1;
-    private double globalTint=Double.NaN;
+    private double globalTint=Double.NaN;private NightDevelop.Region globalGrid;
+    NightDevelop.SceneGrid nightGrid(){return new NightDevelop.SceneGrid(ref,w,h,median(),percentile95());}
+    void globalNightGrid(NightDevelop.Region grid){globalGrid=grid;}
     public double nightTint(){return NightDevelop.tint(ref,median(),percentile95());}
     public void globalNightTint(double tint){globalTint=tint;}
     /** Coordinate mapping in registration image pixels, reference -> source. */
@@ -390,15 +392,15 @@ public final class Fusion {
         if(stages!=null)stages.stage(0,out,w,h);
         int sceneMedian=globalMedian>=0?globalMedian:median();
         int[] curve=NightDevelop.curve(sceneMedian,globalP95>=0?globalP95:percentile95(),options.nightIso,options.nightExposure,options.adaptiveNight);
-        double tint=Double.isFinite(globalTint)?globalTint:nightTint();
-        if(stages!=null){int[] preview=out.clone();NightDevelop.tone(preview,w,h,curve,tint,this::checkCancelled);stages.stage(1,preview,w,h);}
+        double tint=Double.isFinite(globalTint)?globalTint:nightTint();NightDevelop.Region grid=globalGrid!=null?globalGrid:nightGrid().region(0,0,w,h);
+        if(stages!=null){int[] preview=out.clone();NightDevelop.tone(preview,w,h,curve,tint,grid,this::checkCancelled);stages.stage(1,preview,w,h);}
         if(sumR!=null&&temporalBands==null){
             float[] rr=new float[out.length],gg=new float[out.length],bb=new float[out.length];
             for(int i=0;i<out.length;i++){if(i%w==0)checkCancelled();int k=n[i]&255;rr[i]=SRGB16[(sumR[i]+k/2)/k];gg[i]=SRGB16[(sumG[i]+k/2)/k];bb[i]=SRGB16[(sumB[i]+k/2)/k];}
-            NightDevelop.preciseTone(out,rr,gg,bb,w,h,curve,tint,options.noise,nightNoise.fit(),meanWeight(0,0,w,h),this::checkCancelled);
+            NightDevelop.preciseTone(out,rr,gg,bb,w,h,curve,tint,options.noise,nightNoise.fit(),meanWeight(0,0,w,h),grid,this::checkCancelled);
         }else{NightDevelop.denoise(out,w,h,options.noise,nightNoise.fit(),meanWeight(0,0,w,h),this::checkCancelled);
         NightDevelop.chroma(out,w,h,options.noise,this::checkCancelled);
-        NightDevelop.tone(out,w,h,curve,tint,this::checkCancelled);}
+        NightDevelop.tone(out,w,h,curve,tint,grid,this::checkCancelled);}
         // Moderate multiscale Wiener-like cleanup after the strong nonlinear lift.
         if(options.noise>0)TextureDevelop.denoise(out,w,h,options.noise*2/3,this::checkCancelled);
         NightDevelop.luma(out,w,h,options.noise,sceneMedian,this::checkCancelled);
@@ -406,6 +408,7 @@ public final class Fusion {
         NightDevelop.contrast(out,w,h,options.sharp,this::checkCancelled);
         int sharp=sceneMedian<30?options.sharp*2/3:options.sharp;
         if(sharp>0)TextureDevelop.sharpen(out,w,h,sharp,this::checkCancelled);
+        NightDevelop.finalGamut(out,w,this::checkCancelled);
         return out;
     }
     private int[] finishHdr(){

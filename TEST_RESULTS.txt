@@ -1,13 +1,26 @@
-NightStack 0.20.0 – Camera2 Native Capture
+NightStack 0.21.0 – Night Color Engine
 
-Ambiente desktop JVM 17 / JNI C++17. SDK Android non disponibile: nessuna compilazione APK, nessun collaudo hardware, nessuna misura ARM.
-PASS: sintassi Java 17 (50 file); parse XML (22 file).
-PASS: replay effettivo 5 frame YUV 12 MP 128 MiB, JPEG identico byte per byte alla 0.19.0; SHA256 1e23e250d21a7ea54c496b986e01b538ff1747b11fc999bf2c0b66c751c1c0a4.
+Ambiente desktop JVM 17 / JNI C++17. SDK Android non disponibile: nessun APK, nessun collaudo hardware o misura ARM.
+PASS: sintassi Java 17 (52 file); parse XML (22 file).
+PASS: replay reale A da ZIP suddivisi e C originale, 8/8 frame a 12 MP, heap 128 MiB, JPEG byte-identico al replay precedente alle ottimizzazioni.
+
+Replay A:
 NV21 range: FULL
-25% 50% 75% 100% 3000x4000; 5/5 accepted; mean weight 3.4320; decode 0.30s; fusion 23.95s; encode 0.95s; total 25.21s
+25% 50% 75% 100% 3000x4000; 8/8 accepted; mean weight 7.3443; decode 0.38s; fusion 33.17s; encode 1.00s; total 34.55s
+Registration: C++ JNI; SR applied: false; tile coverage 0.000
+SR reason: not_requested; tile: 512; pilot: 0/0
+
+Replay C:
+NV21 range: FULL
+25% 50% 75% 100% 3000x4000; 8/8 accepted; mean weight 6.3181; decode 0.47s; fusion 32.76s; encode 0.97s; total 34.19s
 Registration: C++ JNI; SR applied: false; tile coverage 0.000
 SR reason: native_yuv_no_sr; tile: 512; pilot: 0/0
 
+SHA256:
+beb76aa51ba2ee33ffd8d1c9d2148d1228282eff27edcdcf5e9999d59b6043dd  A/final.jpg
+c747e96ee6388e7c2389baee396b62e400599bcecfcd5fc088cf15f9ba54b8ca  C/final.jpg
+
+Luminanza media A 60,4526; C 60,3148; p95 120 entrambi; rosso 250–255 0% e rosso 255 0% entrambi; ICC 588 byte.
 Suite tests/run.sh NIGHTSTACK_NATIVE_TEST=1:
 NATURAL maximum artificial tile-boundary jump: 0
 NIGHT maximum artificial tile-boundary jump: 0
@@ -34,8 +47,9 @@ PASS: 24-frame end-to-end regional YUV, accepted=24, weight=24.0
 PASS: direct YUV local motion, static support, VU/rotation/file regions, 32-frame accumulator, gyro weights and tiled fusion
 PASS: gyro exposure clipping, integration, coverage guard, gap rejection
 PASS: adaptive YUV spatial luma MSE 13.963 -> 5.683, chroma 9.926 -> 2.178, texture contrast 96.38%; edge/neutral/zero/cancel checks
-PASS: exact 16-bit weighted sums and fractional pre-tone, mean 80.03
-PASS: Night curve monotonic, endpoints, bright identity, neutral tint guard; synthetic dark mean 17.70 -> 74.11
+PASS: exact 16-bit weighted sums and fractional pre-tone, mean 79.63
+PASS: Night curve monotonic, endpoints, bright identity, neutral tint guard; synthetic dark mean 17.70 -> 73.72
+PASS: long exposure curve, saturated gradation, neutral white, global grid, preview tap/crop and 24-frame ZIP grouping
 Texture amplitude old 0.829 / new 0.894
 PASS: flat MSE 57.73 -> 21.35; textured region old 23.85 / new 39.65
 PASS: texture-gated residual alignment
@@ -50,11 +64,11 @@ PASS: SR factor 5 -> 320x240
 PASS: SR factor 6 -> 384x288
 PASS: SR factor 0 -> 512x384
 PASS: RGB pyramid identity, invalid HDR, SR reconstruction and native fallback
-Java 0.193 s
-C++ JNI 0.110 s
+Java 0.204 s
+C++ JNI 0.143 s
 PASS: native C++ registration parity (-5819352739633246281)
-Java: 3 accepted, 0 native warps, 1.932 s alignment
-C++ JNI: 3 accepted, 96 native warps, 1.687 s alignment
+Java: 3 accepted, 0 native warps, 2.041 s alignment
+C++ JNI: 3 accepted, 96 native warps, 1.598 s alignment
 PASS: complete native warp parity (88a2aa25c51066aebb16f4ff3260b34dc677207a2e66b8a74aed2549e603f4c6)
 
-Non verificati: sessione persistente, orientamento e tap, ciclo vita Android, raffica estesa hardware, ancore brevi hardware, prestazioni ARM.
+Non verificati: compilazione Android, orientamento intermittente e tap sul telefono, retry AF hardware, MediaStore multipart, prestazioni ARM.

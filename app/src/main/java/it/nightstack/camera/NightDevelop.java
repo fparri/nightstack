@@ -9,8 +9,11 @@ public final class NightDevelop {
  public static int[] curve(int median,int p95,int iso,double exposure,boolean extra){
   int m=Math.max(4,Math.min(254,median)),hi=Math.max(m+1,Math.min(255,p95));
   double dark=clamp((100-m)/85.0,0,1),target=Math.max(m,Math.min(100,76+median*.35));target=Math.min(target,m*6.0);
+  // Long-exposure YUV already carries more signal: retain the night ambience.
+  double longCapture=clamp((exposure-.08)/.22,0,1),moderate=clamp((m-18)/20.0,0,1);
+  target=m+(target-m)*(1-.32*longCapture-.10*moderate*(1-longCapture));
   if(extra&&iso>0&&exposure>0)target*=1+.08*clamp(exposure/.10,.2,1)/(1+iso/6400.0);
-  target=m+dark*(target-m);double upper=Math.max(target,Math.min(225,Math.max(hi,145+Math.min(35,hi*.45))));upper=hi+dark*(upper-hi);upper=Math.max(target,Math.min(upper,target+(hi-m)*6));if(hi==255)upper=255;
+  target=m+dark*(target-m);double upper=Math.max(target,Math.min(225,Math.max(hi,145+Math.min(35,hi*.45))));upper=hi+dark*(upper-hi)*(1-.31*longCapture-.08*moderate*(1-longCapture));upper=Math.max(target,Math.min(upper,target+(hi-m)*6));if(hi==255)upper=255;
   int[] lut=new int[256];for(int i=0;i<256;i++){double v=i<=m?target*i/m*(1-dark*.48*(1-i/(double)m)):i<=hi?target+(upper-target)*(i-m)/(hi-m):upper+(255-upper)*(i-hi)/Math.max(1,255-hi);lut[i]=clip((int)Math.round(v));}lut[0]=0;lut[255]=255;return lut;
  }
  /** Sparse robust temporal residual fit in JPEG luma units, not a sensor calibration. */
@@ -28,10 +31,37 @@ public final class NightDevelop {
  }
  private static int correctTint(int p,double tint){int y=l(p);double d=tint*clamp(y/12.0,0,1);int r=clip((int)Math.round(((p>>16)&255)-d*.586)),g=clip((int)Math.round(((p>>8)&255)+d*.414)),b=clip((int)Math.round((p&255)-d*.586));return 0xff000000|r<<16|g<<8|b;}
  private static int color(int p,int mapped,double sat){int r=(p>>16)&255,g=(p>>8)&255,b=p&255,y=l(p);if(y==0)return 0xff000000;double c=mapped/(double)y*sat;int hi=Math.max(r,Math.max(g,b))-y,lo=y-Math.min(r,Math.min(g,b));if(hi>0)c=Math.min(c,(255-mapped)/(double)hi);if(lo>0)c=Math.min(c,mapped/(double)lo);return 0xff000000|clip((int)Math.round(mapped+c*(r-y)))<<16|clip((int)Math.round(mapped+c*(g-y)))<<8|clip((int)Math.round(mapped+c*(b-y)));}
- static void tone(int[] a,int w,int h,int[] lut,double tint,Runnable check){for(int y=0;y<h;y++){check.run();for(int x=0;x<w;x++){int i=y*w+x,p=a[i],v=l(p);a[i]=color(correctTint(p,tint),lut[v],.82+.25*clamp(v/48.0,0,1));}}}
+ /** Small bilateral grid estimated once from reference preview. Coordinates are global,
+  * so adjacent tiles use the same local tone field. This is not a neural HDRnet model. */
+ static final class SceneGrid {
+  static final int X=12,Y=12,Z=8; final float[] base=new float[X*Y*Z]; final int median,p95;
+  SceneGrid(int[] a,int w,int h,int m,int hi){median=m;p95=hi;double[] sums=new double[base.length],weights=new double[base.length];for(int y=0;y<h;y++)for(int x=0;x<w;x++){int v=l(a[y*w+x]);int gx=Math.min(X-1,x*X/w),gy=Math.min(Y-1,y*Y/h),gz=Math.min(Z-1,v*Z/256),i=(gy*X+gx)*Z+gz;sums[i]+=v;weights[i]++;}for(int y=0;y<Y;y++)for(int x=0;x<X;x++)for(int z=0;z<Z;z++){double s=0,n=0;for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){int xx=x+dx,yy=y+dy,zz=z+dz;if(xx<0||xx>=X||yy<0||yy>=Y||zz<0||zz>=Z)continue;int i=(yy*X+xx)*Z+zz;double k=1.0/(1+dx*dx+dy*dy+2*dz*dz);s+=k*sums[i];n+=k*weights[i];}base[(y*X+x)*Z+z]=(float)(n>0?s/n:median);}}
+  double sample(double x,double y,double v){double gx=clamp(x*X-.5,0,X-1),gy=clamp(y*Y-.5,0,Y-1),gz=clamp(v*Z/256-.5,0,Z-1);int ix=(int)gx,iy=(int)gy,iz=(int)gz;double fx=gx-ix,fy=gy-iy,fz=gz-iz,sum=0;for(int j=0;j<2;j++)for(int i=0;i<2;i++)for(int k=0;k<2;k++)sum+=base[(Math.min(Y-1,iy+j)*X+Math.min(X-1,ix+i))*Z+Math.min(Z-1,iz+k)]*(i==0?1-fx:fx)*(j==0?1-fy:fy)*(k==0?1-fz:fz);return sum;}
+  Region region(int x,int y,int w,int h){return new Region(this,x,y,w,h);}
+ }
+ static final class Region {final SceneGrid grid;final int x,y,w,h;Region(SceneGrid g,int x,int y,int w,int h){grid=g;this.x=x;this.y=y;this.w=w;this.h=h;}
+  double map(double mapped,double z,int i,int tileWidth){if(mapped<=z)return mapped;double b=grid.sample((x+i%tileWidth+.5)/w,(y+i/tileWidth+.5)/h,z),d=(b-grid.median)/Math.max(18,grid.p95-grid.median);return clamp(mapped+(mapped-z)*(-.09*clamp(d,0,1)+.018*clamp(-d,0,1)),z,255);}
+ }
+ /** Continuous hue-preserving shoulder, applied before RGB8 clipping. Neutral white remains white. */
+ public static int render(double mapped,double r,double g,double b,double sourceY){
+  double top=Math.max(r,Math.max(g,b)),bottom=Math.min(r,Math.min(g,b));
+  double chroma=clamp((top-bottom)/Math.max(12,sourceY),0,3);
+  double sat=.82+.20*clamp(sourceY/48,0,1)-.10*clamp((chroma-.7)/1.6,0,1);
+  double scale=sourceY<.0001?0:mapped/sourceY*sat;
+  if(bottom<0)scale=Math.min(scale,mapped/-bottom);
+  double peak=mapped+scale*top;
+  double knee=255-55*clamp(chroma/.9,0,1),cap=255-7*clamp(chroma/.9,0,1);
+  if(peak>knee&&cap>knee){double q=peak-knee;double compressed=knee+(cap-knee)*q/(cap-knee+q);double f=compressed/peak;mapped*=f;scale*=f;}
+  return 0xff000000|clip((int)Math.round(mapped+scale*r))<<16|clip((int)Math.round(mapped+scale*g))<<8|clip((int)Math.round(mapped+scale*b));
+ }
+ /** Final safeguard against clipping reintroduced by sharpening or contrast. */
+ static void finalGamut(int[] a,int w,Runnable check){for(int i=0;i<a.length;i++){if(i%w==0)check.run();int p=a[i],r=p>>16&255,g=p>>8&255,b=p&255,max=Math.max(r,Math.max(g,b)),min=Math.min(r,Math.min(g,b));if(max>244&&max-min>32){double f=(244+5.0*(max-244)/(5+max-244))/max;a[i]=0xff000000|clip((int)Math.round(r*f))<<16|clip((int)Math.round(g*f))<<8|clip((int)Math.round(b*f));}}}
+ static void tone(int[] a,int w,int h,int[] lut,double tint,Runnable check){tone(a,w,h,lut,tint,null,check);}
+ static void tone(int[] a,int w,int h,int[] lut,double tint,Region grid,Runnable check){for(int y=0;y<h;y++){check.run();for(int x=0;x<w;x++){int i=y*w+x,p=a[i],v=l(p);int q=correctTint(p,tint),z=l(q);a[i]=render(grid==null?lut[v]:grid.map(lut[v],v,i,w),((q>>16)&255)-z,((q>>8)&255)-z,(q&255)-z,z);}}}
  /** Camera2: exact weighted linear sums arrive as fractional sRGB codes. Spatial cleanup
   * and curve interpolation retain those fractions; first RGB8 quantization is after tone. */
- static void preciseTone(int[] out,float[] r,float[] g,float[] b,int w,int h,int[] lut,double tint,int strength,double[] model,double weight,Runnable check){
+ static void preciseTone(int[] out,float[] r,float[] g,float[] b,int w,int h,int[] lut,double tint,int strength,double[] model,double weight,Runnable check){preciseTone(out,r,g,b,w,h,lut,tint,strength,model,weight,null,check);}
+ static void preciseTone(int[] out,float[] r,float[] g,float[] b,int w,int h,int[] lut,double tint,int strength,double[] model,double weight,Region grid,Runnable check){
   int n=out.length;float[] y=new float[n],u=new float[n],v=new float[n];NoiseMap map=new NoiseMap(out,w,h);double amount=strength/100.0;
   for(int i=0;i<n;i++){if(i%w==0)check.run();float z=(77*r[i]+150*g[i]+29*b[i])/256;y[i]=z;u[i]=r[i]-z;v[i]=b[i]-z;}
   // A second set of channels is unnecessary: r,g,b become filtered luma and chroma.
@@ -41,7 +71,7 @@ public final class NightDevelop {
     for(int dy=-8;dy<=8;dy+=4)for(int dx=-8;dx<=8;dx+=4){int q=Math.max(0,Math.min(h-1,j+dy))*w+Math.max(0,Math.min(w-1,x+dx));double d=(y[q]-z)/Math.max(3,3+z*.06),a=1/((1+d*d)*(1+(dx*dx+dy*dy)/64.0));cr+=a*u[q];cb+=a*v[q];cw+=a;}
     double cm=Math.min(.96,amount*1.5)*(1-.4*clamp(z/90,0,1));g[i]=(float)(u[i]+cm*(cr/cw-u[i]));b[i]=(float)(v[i]+cm*(cb/cw-v[i]));
   }}
-  for(int i=0;i<n;i++){if(i%w==0)check.run();double z=clamp(r[i],0,255),d=tint*clamp(z/12,0,1),rr=g[i]-d*.586,bb=b[i]-d*.586,gg=-(77*rr+29*bb)/150;int lo=(int)z,hi=Math.min(255,lo+1);double mapped=lut[lo]+(z-lo)*(lut[hi]-lut[lo]);double scale=z<.0001?0:mapped/z*(.82+.25*clamp(z/48,0,1));double top=Math.max(rr,Math.max(gg,bb)),bottom=Math.min(rr,Math.min(gg,bb));if(top>0)scale=Math.min(scale,(255-mapped)/top);if(bottom<0)scale=Math.min(scale,mapped/-bottom);out[i]=0xff000000|clip((int)Math.round(mapped+scale*rr))<<16|clip((int)Math.round(mapped+scale*gg))<<8|clip((int)Math.round(mapped+scale*bb));}
+  for(int i=0;i<n;i++){if(i%w==0)check.run();double z=clamp(r[i],0,255),d=tint*clamp(z/12,0,1),rr=g[i]-d*.586,bb=b[i]-d*.586,gg=-(77*rr+29*bb)/150;int lo=(int)z,hi=Math.min(255,lo+1);double mapped=lut[lo]+(z-lo)*(lut[hi]-lut[lo]);out[i]=render(grid==null?mapped:grid.map(mapped,z,i,w),rr,gg,bb,z);}
  }
  /** Filter before lifting shadows. Chroma and luma have distinct strengths. */
  static void denoise(int[] a,int w,int h,int strength,double[] model,double weight,Runnable check){

@@ -1,5 +1,12 @@
 # Changelog NightStack
 
+## 0.21.0 – Night Color Engine
+
+- Tone mapping Notte adattato alla lunga esposizione, compressione cromatica progressiva e griglia bilaterale globale; ICC sRGB nel JPEG streaming e EXIF ColorSpace normalizzato.
+- Metadati effettivi Camera2 nel motore; eliminata la compensazione doppia della rotazione sensore, risoluzione anteprima Camera2, tap/crop e retry AF.
+- Benchmark Leggero, Standard e Completo; parti raffica indipendenti da meno di 100 MB con condivisione multipla e replay da parti.
+- Ottimizzazioni conservative warp JNI e cache soglie rumore YUV. Replay A/C 12 MP e test JVM/JNI superati. APK Android, bug orientamento effettivo e prestazioni ARM da collaudare. Nessun nuovo kernel NEON esteso né AWB completo. VersionCode 22.
+
 ## 0.20.0 – Camera2 Native Capture
 
 - Anteprima Camera2 persistente sperimentale con sessione SurfaceTexture + ImageReader; bootstrap Camera1, fallback e ritorno al percorso precedente se non compatibile. Metadati AF/AE freschi e regioni di misura conservate.

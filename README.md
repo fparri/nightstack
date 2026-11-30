@@ -1,6 +1,15 @@
-# NightStack 0.20.0 — Camera2 Native Capture
+# NightStack 0.21.0 — Night Color Engine
 
 Fotografia computazionale offline per Android 10+ (min SDK 29, target SDK 36). Camera2 per raffiche YUV compatibili e anteprima persistente sperimentale; Camera1 per compatibilità e configurazione iniziale. Nessuna libreria esterna di terze parti, CameraX, AndroidX, Compose, servizi cloud o root. Java 17 per acquisizione, UI e fallback; C++17/JNI e OpenGL ES opzionali per elaborazione.
+
+## Novità 0.21.0 — Night Color Engine
+
+- Nuovo tone mapping Notte condiviso: schiarimento più prudente per esposizioni lunghe, compressione progressiva del gamut prima di RGB8, saturazione selettiva e griglia bilaterale 12×12×8 derivata dall'anteprima del riferimento e interpolata in coordinate globali. Il bilanciamento AWB del driver e la correzione verde/magenta con guardia di neutralità sono mantenuti; non è un nuovo AWB completo né una replica neurale di HDRnet. Nessuna correzione arbitraria della luce calda.
+- Camera2: i metadati effettivi di esposizione/ISO sono letti direttamente dal risultato associato al riferimento, anche con Schiarimento Notte extra OFF. Correzione del calcolo dell'anteprima: TextureView gestisce già la rotazione sensore, NightStack compensa soltanto la rotazione display, seleziona dimensioni SurfaceTexture Camera2 e ricalcola il layout. Tap-to-focus usa orientamento Camera2 e crop dello stream. Ripetizione AF una volta se non confermato; nessun controllo ottico strumentale prima della raffica. Verificare su dispositivo.
+- JPEG streaming con ICC sRGB incorporato (profilo standard generato offline); metadati EXIF ColorSpace=sRGB e orientamento normalizzato anche per il percorso Bitmap. La visualizzazione dipende comunque dal display/app galleria.
+- **Impostazioni → Laboratorio → Diagnostica → Contenuto benchmark**: Leggero (report, riferimento, finale), Standard (default: aggiunge le fasi), Completo (aggiunge i frame e le ancore in ZIP indipendenti). Attivare Esporta benchmark (ZIP). Le parti frame hanno payload massimo 95.000.000 byte con margine per l'overhead ZIP; il riepilogo principale può superare 100 MB se le fasi lossless sono particolarmente grandi. La cartella è Download/NightStack. La diagnostica permette di condividere solo riepilogo oppure tutte le parti. Per replay completo lasciare il riepilogo e i file `_partNN.zip` con lo stesso prefisso nella stessa cartella; `tools/replay.cmd` e `tools/replay.sh` li leggono automaticamente. Leggero e Standard non contengono i buffer necessari per replay. Ancore brevi: solo con benchmark Completo.
+- Prime ottimizzazioni conservative: contatori riga/colonna nel warp JNI, soglie di rumore riutilizzate nella fusione YUV. Nessun nuovo kernel NEON esteso o misura ARM. Default e UI principale invariati.
+- Test reali desktop: due raffiche Camera2 del 30/11/2026, 8/8 frame ciascuna a 12 MP, heap 128 MiB. Luminanza media A 77,13→60,45; C 77,42→60,31; rosso 255 A 4,30%→0%, C 4,14%→0%. Confronto GCam Go indipendente. Replay ripetuto a parità di JPEG dopo ottimizzazioni, incluso A in ZIP suddivisi. APK Android non compilato e comportamento sul telefono non collaudato. La raffica B da 24 frame non è stata rielaborata (buffer originali non inclusi).
 
 ## Novità 0.20.0 — Camera2 Native Capture
 
