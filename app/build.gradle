@@ -6,8 +6,8 @@ android {
         applicationId 'it.nightstack.camera'
         minSdk 29
         targetSdk 36
-        versionCode 25
-        versionName '1.0.0-rc1'
+        versionCode 26
+        versionName '1.0.0-rc2'
         externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static' } }
     }
     ndkVersion "28.2.13676358"

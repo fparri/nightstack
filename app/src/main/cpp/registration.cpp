@@ -167,3 +167,44 @@ extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistrati
     }
     for(int i=0;i<9;i++)if(f[i])e->ReleaseFloatArrayElements(a[i],f[i],ok&&i>=2?0:JNI_ABORT);if(conf)e->ReleaseByteArrayElements(jc,conf,JNI_ABORT);if(th)e->ReleaseDoubleArrayElements(jt,th,JNI_ABORT);if(p)e->ReleaseIntArrayElements(jp,p,JNI_ABORT);if(ref)e->ReleaseIntArrayElements(jr,ref,JNI_ABORT);return ok?JNI_TRUE:JNI_FALSE;
 }
+
+// Exact prealigned HDR running mean. JNI copies are tile bounded; prepare all
+// data before modifying arrays, so an unavailable backend leaves Java intact.
+extern "C" JNIEXPORT jint JNICALL Java_it_nightstack_camera_NativeRegistration_hdrAccumulate(JNIEnv* e,jclass,jint w,jint h,jintArray jref,jintArray jframe,jshortArray jr,jshortArray jg,jshortArray jb,jbyteArray jn,jbyteArray jc,jfloatArray jdir,jintArray jlut,jintArray jrad,jintArray jmatch,jintArray jlight,jintArray jdark,jdouble ev){
+ int64_t size=int64_t(w)*h; if(w<1||h<1||size>2000000)return -1;int n=int(size),nx=(w+15)/16,ny=(h+15)/16;
+ if(!jref||!jframe||!jr||!jg||!jb||!jn||!jdir||!jlut||!jrad||!jmatch||!jlight||!jdark)return -1;
+ if(e->GetArrayLength(jref)!=n||e->GetArrayLength(jframe)!=n||e->GetArrayLength(jr)!=n||e->GetArrayLength(jg)!=n||e->GetArrayLength(jb)!=n||e->GetArrayLength(jn)!=n||(jc&&e->GetArrayLength(jc)!=n)||e->GetArrayLength(jdir)!=nx*ny)return -1;
+ for(auto a:{jlut,jrad,jmatch,jlight,jdark})if(e->GetArrayLength(a)!=256)return -1;
+ try{
+  std::vector<jint> ref(n),p(n);std::vector<jshort> r(n),g(n),b(n);std::vector<jbyte> count(n),conf(jc?n:0);std::vector<jfloat> dir(nx*ny);std::vector<uint8_t> res(n);
+  jint lut[256],rad[256],match[256],light[256],dark[256];
+  e->GetIntArrayRegion(jref,0,n,ref.data());e->GetIntArrayRegion(jframe,0,n,p.data());e->GetShortArrayRegion(jr,0,n,r.data());e->GetShortArrayRegion(jg,0,n,g.data());e->GetShortArrayRegion(jb,0,n,b.data());e->GetByteArrayRegion(jn,0,n,count.data());if(jc)e->GetByteArrayRegion(jc,0,n,conf.data());e->GetFloatArrayRegion(jdir,0,nx*ny,dir.data());e->GetIntArrayRegion(jlut,0,256,lut);e->GetIntArrayRegion(jrad,0,256,rad);e->GetIntArrayRegion(jmatch,0,256,match);e->GetIntArrayRegion(jlight,0,256,light);e->GetIntArrayRegion(jdark,0,256,dark);if(e->ExceptionCheck())return -1;
+  auto lum=[](int v){return (77*((v>>16)&255)+150*((v>>8)&255)+29*(v&255))>>8;};auto maxc=[](int v){return std::max((v>>16)&255,std::max((v>>8)&255,v&255));};
+  for(int i=0;i<n;++i){int v=p[i],q=ref[i];if(v<0){res[i]=255;continue;}int a=lut[(v>>16)&255],c=lut[(v>>8)&255],d=lut[v&255];int m=std::max(std::abs(((q>>16)&255)-a),std::max(std::abs(((q>>8)&255)-c),std::abs((q&255)-d)));res[i]=uint8_t(std::max(std::abs(lum(q)-((77*a+150*c+29*d)>>8)),(3*m+2)/4));}
+  std::vector<int> ix(w),ix1(w);std::vector<float> fx(w);for(int x=0;x<w;++x){float u=std::max(0.f,std::min(float(nx-1),(x+.5f)/16-.5f));ix[x]=int(u);ix1[x]=std::min(nx-1,ix[x]+1);fx[x]=u-ix[x];}
+  int added=0;for(int y=0;y<h;++y){float v=std::max(0.f,std::min(float(ny-1),(y+.5f)/16-.5f));int j=int(v),j1=std::min(ny-1,j+1);v-=j;int up=std::max(0,y-1)*w,down=std::min(h-1,y+1)*w;
+   for(int x=0;x<w;++x){int i=y*w+x,pix=p[i],q=ref[i];if(pix<0)continue;int k=ix[x],k1=ix1[x];float u=fx[x],d=(1-v)*((1-u)*dir[j*nx+k]+u*dir[j*nx+k1])+v*((1-u)*dir[j1*nx+k]+u*dir[j1*nx+k1]);float horizontal=1-.8f*d,vertical=1+.8f*d;int local=int(std::floor((4*res[i]+horizontal*(res[y*w+std::max(0,x-1)]+res[y*w+std::min(w-1,x+1)])+vertical*(res[up+x]+res[down+x]))/8+.5f));local=std::clamp(local,0,255);
+    int quality=(light[maxc(pix)]*dark[lum(pix)]+127)/255,mt=(match[res[i]]*match[local]+127)/255;if(ev>=-.18)quality=(quality*light[maxc(q)]+127)/255;if(ev<=.18)quality=(quality*dark[lum(q)]+127)/255;if(jc)quality=(quality*uint8_t(conf[i])+127)/255;int weight=(15*quality*mt+32512)/65025,old=uint8_t(count[i]);weight=std::min(weight,255-old);if(weight<=0)continue;int total=old+weight;
+    r[i]=jshort((uint16_t(r[i])*old+rad[(pix>>16)&255]*weight+total/2)/total);g[i]=jshort((uint16_t(g[i])*old+rad[(pix>>8)&255]*weight+total/2)/total);b[i]=jshort((uint16_t(b[i])*old+rad[pix&255]*weight+total/2)/total);count[i]=jbyte(total);++added;
+   }
+  }
+  e->SetShortArrayRegion(jr,0,n,r.data());e->SetShortArrayRegion(jg,0,n,g.data());e->SetShortArrayRegion(jb,0,n,b.data());e->SetByteArrayRegion(jn,0,n,count.data());return added;
+ }catch(...){return -1;}
+}
+
+// Coarse bilinear luminance warp used by fine registration, avoiding one
+// Java callback and a double-coordinate array lookup for every source pixel.
+extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistration_coarseLuma(JNIEnv* e,jclass,jbyteArray jp,jint rw,jint rh,jint w,jint h,jint l,jint t,jint a,jint b,jdouble sx,jdouble sy,jdoubleArray jt,jintArray jc,jfloatArray jcx,jfloatArray jcy,jshortArray jo){
+ int64_t n64=int64_t(w)*h,rawSize=int64_t(rw)*rh;if(w<=0||h<=0||rw<=0||rh<=0||n64>2000000||rawSize>16000000||!jp||!jt||!jo||e->GetArrayLength(jp)!=rawSize||e->GetArrayLength(jt)!=6||e->GetArrayLength(jo)!=n64||!(sx>0&&sy>0))return JNI_FALSE;
+ try{int n=int(n64);std::vector<jbyte> raw(rawSize);std::vector<jshort> out(n);double m[6];int c[3]={};std::vector<float> cx,cy;e->GetByteArrayRegion(jp,0,rawSize,raw.data());e->GetDoubleArrayRegion(jt,0,6,m);
+  if(jc){if(e->GetArrayLength(jc)!=3||!jcx||!jcy)return JNI_FALSE;e->GetIntArrayRegion(jc,0,3,c);int count=c[0]*c[1];if(c[0]<2||c[1]<2||c[2]<1||count>100000||e->GetArrayLength(jcx)!=count||e->GetArrayLength(jcy)!=count)return JNI_FALSE;cx.resize(count);cy.resize(count);e->GetFloatArrayRegion(jcx,0,count,cx.data());e->GetFloatArrayRegion(jcy,0,count,cy.data());}if(e->ExceptionCheck())return JNI_FALSE;
+  auto blend=[](const std::vector<float>& g,int stride,int i,int j,float u,float v){int k=j*stride+i;return (1-v)*((1-u)*g[k]+u*g[k+1])+v*((1-u)*g[k+stride]+u*g[k+stride+1]);};
+  auto band=[&](int begin,int end){for(int y=begin;y<end;y++)for(int x=0;x<w;x++){double px=(l+x+.5)/sx-.5,py=(t+y+.5)/sy-.5,mx=(m[4]-1)*.5,my=(m[5]-1)*.5;float ox=0,oy=0;
+   if(jc){double ix=std::max(0.,std::min(m[4]-1,px)),iy=std::max(0.,std::min(m[5]-1,py));int i=std::min(c[0]-2,int(ix/c[2])),j=std::min(c[1]-2,int(iy/c[2]));float u=float((ix-i*c[2])/c[2]),v=float((iy-j*c[2])/c[2]);ox=blend(cx,c[0],i,j,u,v);oy=blend(cy,c[0],i,j,u,v);}
+   double p=px-mx+ox,q=py-my+oy,u=(mx+m[0]+m[2]*p-m[3]*q+.5)*sx-.5-a,v=(my+m[1]+m[3]*p+m[2]*q+.5)*sy-.5-b;int i=y*w+x;
+   if(u<0||v<0||u>rw-1||v>rh-1){out[i]=-1;continue;}int ix=int(u),iy=int(v),ix1=std::min(rw-1,ix+1),iy1=std::min(rh-1,iy+1);double fx=u-ix,fy=v-iy;out[i]=jshort(std::floor((1-fy)*(uint8_t(raw[iy*rw+ix])*(1-fx)+uint8_t(raw[iy*rw+ix1])*fx)+fy*(uint8_t(raw[iy1*rw+ix])*(1-fx)+uint8_t(raw[iy1*rw+ix1])*fx)+.5));
+  }};
+  if(n>=160000&&std::thread::hardware_concurrency()>1){std::thread worker(band,h/2,h);band(0,h/2);worker.join();}else band(0,h);
+  e->SetShortArrayRegion(jo,0,n,out.data());return e->ExceptionCheck()?JNI_FALSE:JNI_TRUE;
+ }catch(...){return JNI_FALSE;}
+}

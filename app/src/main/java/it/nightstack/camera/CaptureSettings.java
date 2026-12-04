@@ -12,7 +12,7 @@ final class CaptureSettings {
     final int engineMode,cacheMiB,jpegQuality,cacheMode;
     private CaptureSettings(SharedPreferences p,boolean superAllowed){
         lookProfile=ParetoPolicy.profile(p.getInt("lookProfile",p.contains("sharp")||p.contains("noise")?ParetoPolicy.MANUAL:ParetoPolicy.BALANCED));
-        options=new Fusion.Options(p.getInt("sharp",35),p.getInt("noise",50),p.getInt("hdr",65),p.getInt("ghost",70),p.getBoolean("best",true),p.getBoolean("rotation",true),superAllowed&&p.getBoolean("super",false),p.getBoolean("multiBand",false),p.getBoolean("adaptiveNight",false),0,0,p.getInt("srScaleQuarter",8));
+        options=new Fusion.Options(p.getInt("sharp",35),p.getInt("noise",50),p.getInt("hdr",65),p.getInt("ghost",70),p.getBoolean("best",true),p.getBoolean("rotation",true),superAllowed&&p.getBoolean("super",false),p.getBoolean("multiBand",false),p.getBoolean("adaptiveNight",false),0,0,p.getInt("srScaleQuarter",0));
         lockFocus=p.getBoolean("focusLock",true);lockWhite=p.getBoolean("whiteLock",true);keepOriginal=p.getBoolean("original",true);
         gpuEnabled=p.getBoolean("gpu",false);benchmarkEnabled=p.getBoolean("benchmark",false);benchmarkLossless=p.getBoolean("benchmarkLossless",false);
         smartFrames=p.getBoolean("smartFrames",true);adaptiveHdr=p.getBoolean("adaptiveHdr",true);

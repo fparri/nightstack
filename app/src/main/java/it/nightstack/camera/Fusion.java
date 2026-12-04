@@ -294,6 +294,7 @@ public final class Fusion {
         int[] rad=new int[256],matchLut=new int[256];double strict=options.ghost/100.0;
         for(int i=0;i<256;i++){rad[i]=clamp((int)Math.round(LINEAR[i]*scale),0,4095);matchLut[i]=(int)Math.round(255*(1-ramp(i,18-10*strict,95-55*strict)));}
         int result=sumR==null&&accelerator!=null&&prealigned&&!hdr?accelerator.add(w,h,ref,frame,r,g,b,n,registrationConfidence,noiseMap,directions,rad,matchLut,SRGB,this::checkCancelled):-1;
+        if(hdr&&prealigned){checkCancelled();result=NativeRegistration.accumulateHdr(w,h,ref,frame,r,g,b,n,registrationConfidence,directions,lut,rad,matchLut,HDR_LIGHT,HDR_DARK,ev);checkCancelled();}
         int added=result>=0?result:ParallelBands.sum(w,h,(start,end)->accumulateBand(frame,t,ev,lut,hdr,rad,matchLut,start,end));
         if(added==0)return false;accepted++;if(hdr&&Math.abs(ev)>=.25)bracketed++;return true;
     }
@@ -381,8 +382,8 @@ public final class Fusion {
         int sharp=mode==Mode.NATURAL?0:mode==Mode.DETAIL?Math.min(100,(options.sharp*65+17)/35):mode==Mode.DENOISE?options.sharp/3:options.sharp;
         if(stages!=null)stages.stage(1,out,ow,oh);
         if(stages!=null||developer==null||!developer.develop(out,ow,oh,noise,sharp,this::checkCancelled)){
-            if(noise>0)TextureDevelop.denoise(out,ow,oh,noise,this::checkCancelled);
-            if(stages!=null)stages.stage(2,out,ow,oh);
+            if(noise>0)TextureDevelop.denoise(out,ow,oh,noise,mode==Mode.DENOISE,this::checkCancelled);
+            if(stages!=null&&noise>0)stages.stage(2,out,ow,oh);
             if(sharp>0)TextureDevelop.sharpen(out,ow,oh,sharp,this::checkCancelled);
         }
         return out;

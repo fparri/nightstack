@@ -8,16 +8,18 @@ public final class FocusMetric {
         if(w<32||h<32)return 0;
         int rw=Math.max(16,(int)(w*.28)),rh=Math.max(16,(int)(h*.28));
         int x0=Math.max(4,Math.min(w-rw-4,(int)(cx*w)-rw/2)),y0=Math.max(4,Math.min(h-rh-4,(int)(cy*h)-rh/2));
-        int step=Math.max(4,Math.min(rw,rh)/100),n=0;double sum=0,light=0;
-        for(int y=y0;y<Math.min(h-4,y0+rh);y+=step)for(int x=x0;x<Math.min(w-4,x0+rw);x+=step){
-            double c=avg(l,x,y),dx=avg(l,x+3,y)-avg(l,x-3,y),dy=avg(l,x,y+3)-avg(l,x,y-3);
-            if(c<5||c>245)continue;
-            // Average over 2x2 samples before gradients; limit isolated hot pixels.
-            sum+=Math.min(48,Math.hypot(dx,dy));light+=c;n++;
+        int step=Math.max(7,Math.min(rw,rh)/60),n=0;double sum=0,light=0;
+        for(int y=Math.max(10,y0);y<Math.min(h-10,y0+rh);y+=step)for(int x=Math.max(10,x0);x<Math.min(w-10,x0+rw);x+=step){
+            double c=avg(l,x,y),dx=avg(l,x+4,y)-avg(l,x-4,y),dy=avg(l,x,y+4)-avg(l,x,y-4);
+            if(c<4||c>245)continue;
+            double dx2=avg(l,x+6,y)-avg(l,x-6,y),dy2=avg(l,x,y+6)-avg(l,x,y-6);
+            double coherence=Math.max(0,dx*dx2+dy*dy2)/(1+Math.hypot(dx,dy)*Math.hypot(dx2,dy2));
+            double noise=0;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)noise+=Math.abs(2*l.at(x+i,y+j)-l.at(x+i-1,y+j)-l.at(x+i+1,y+j));noise/=9.;
+            sum+=Math.min(48,Math.max(0,Math.hypot(dx,dy)-.35*noise))*coherence;light+=c;n++;
         }
         return n<100?0:(sum/n)/Math.sqrt(Math.max(8,light/n));
     }
-    private static double avg(Luma a,int x,int y){return (a.at(x,y)+a.at(x+1,y)+a.at(x,y+1)+a.at(x+1,y+1))*.25;}
+    private static double avg(Luma a,int x,int y){double sum=0;for(int j=-2;j<=2;j+=2)for(int i=-2;i<=2;i+=2)sum+=a.at(x+i,y+j);return sum/9;}
     public static float[] candidates(float baseline,float max){
         if(!Float.isFinite(max)||max<=0)return new float[0];
         baseline=Math.max(0,Math.min(max,baseline));float[] proposed={baseline,0,Math.min(max,1),Math.min(max,2.5f),Math.min(max,4.5f),max};float[] out=new float[proposed.length];int n=0;

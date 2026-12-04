@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-javac --release 17 -d "$TMP" app/src/main/java/it/nightstack/camera/{PortraitDevelop,FocusMetric,BenchmarkParts,PreviewGeometry,GyroWindow,Camera2Policy,YuvPacking,ParetoPolicy,SmartCapturePolicy,Fusion,NightDevelop,NoiseMap,ParallelBands,DirectionMap,LocalAlignment,AdaptiveDevelop,TextureDevelop,TemporalBands,FrequencyDevelop,ExposureGuide,MultiscaleExposure,MemoryBudget,ResolutionPolicy,CompareGeometry,CachePolicy,BenchmarkStages,CoverageGrid,FineTileAlignment,NativeRegistration,CubicSample,DecodedRasterSource,DiskSuperResolution,Nv21Source,YuvFusion,AdaptiveYuvDevelop,DiskFusion,StreamingJpeg,StreamingPng}.java tests/FusionTest.java tests/Engine2Test.java tests/Engine3Test.java tests/ResolutionCompareTest.java tests/DiskFusionTest.java tests/TextureTest.java tests/RegistrationTest.java tests/AdvancedEngineTest.java tests/NativeParityTest.java tests/SmartCaptureTest.java tests/WarpParityTest.java tests/ParetoPolicyTest.java tests/NightDevelopTest.java tests/Camera2PolicyTest.java tests/YuvPackingTest.java tests/YuvFusionTest.java tests/AdaptiveYuvDevelopTest.java tests/NightColorTest.java tests/ComputationalTest.java tests/Release23Test.java tests/Release100Test.java tools/ReplayBenchmark.java tests/ReplayIntegrityTest.java
+javac --release 17 -d "$TMP" app/src/main/java/it/nightstack/camera/{PortraitDevelop,FocusMetric,BenchmarkParts,PreviewGeometry,GyroWindow,Camera2Policy,YuvPacking,ParetoPolicy,SmartCapturePolicy,Fusion,NightDevelop,NoiseMap,ParallelBands,DirectionMap,LocalAlignment,AdaptiveDevelop,TextureDevelop,TemporalBands,FrequencyDevelop,ExposureGuide,MultiscaleExposure,MemoryBudget,ResolutionPolicy,CompareGeometry,CachePolicy,BenchmarkStages,CoverageGrid,FineTileAlignment,NativeRegistration,CubicSample,DecodedRasterSource,DiskSuperResolution,Nv21Source,YuvFusion,AdaptiveYuvDevelop,DiskFusion,StreamingJpeg,StreamingPng}.java tests/FusionTest.java tests/Engine2Test.java tests/Engine3Test.java tests/ResolutionCompareTest.java tests/DiskFusionTest.java tests/TextureTest.java tests/RegistrationTest.java tests/AdvancedEngineTest.java tests/NativeParityTest.java tests/SmartCaptureTest.java tests/WarpParityTest.java tests/ParetoPolicyTest.java tests/NightDevelopTest.java tests/Camera2PolicyTest.java tests/YuvPackingTest.java tests/YuvFusionTest.java tests/AdaptiveYuvDevelopTest.java tests/NightColorTest.java tests/ComputationalTest.java tests/Release23Test.java tests/Release100Test.java tests/ReleaseRC2Test.java tests/HdrSpeedTest.java tools/ReplayBenchmark.java tests/ReplayIntegrityTest.java
 java -cp "$TMP" FusionTest
 java -Djava.awt.headless=true -cp "$TMP" Engine2Test "$@"
 ONE=$(java -XX:ActiveProcessorCount=1 -cp "$TMP" Engine3Test)
@@ -24,6 +24,7 @@ java -Xmx128m -cp "$TMP" it.nightstack.camera.NightColorTest
 java -Xmx128m -cp "$TMP" it.nightstack.camera.ComputationalTest
 java -Xmx128m -cp "$TMP" it.nightstack.camera.Release23Test
 java -Xmx128m -cp "$TMP" it.nightstack.camera.Release100Test
+java -Xmx128m -cp "$TMP" it.nightstack.camera.ReleaseRC2Test
 java -Xmx128m -cp "$TMP" ReplayIntegrityTest
 
 java -Xmx128m -Djava.awt.headless=true -cp "$TMP" TextureTest
@@ -52,4 +53,9 @@ if [[ "${NIGHTSTACK_NATIVE_TEST:-0}" == 1 ]]; then
   YC=$(java -Djava.library.path="$TMP" -cp "$TMP" it.nightstack.camera.Release23Test)
   [[ "$YJ" == "$YC" ]] || { echo "Native YUV mismatch: $YJ / $YC" >&2; exit 1; }
   echo "$YC (Java/C++ identical)"
+  HJ=$(java -Dnightstack.javaOnly=true -cp "$TMP" it.nightstack.camera.ReleaseRC2Test)
+  HC=$(java -Djava.library.path="$TMP" -cp "$TMP" it.nightstack.camera.ReleaseRC2Test)
+  [[ "$HJ" == "$HC" ]] || { echo "Native HDR mismatch: $HJ / $HC" >&2; exit 1; }
+  echo "$HC (Java/C++ identical)"
+  java -Xmx128m -Djava.library.path="$TMP" -cp "$TMP" it.nightstack.camera.HdrSpeedTest
 fi

@@ -17,7 +17,7 @@ public final class PortraitDevelop {
     }
     private static double unit(double v){return Math.max(0,Math.min(1,v));}
     static double mask(double x,double y,double cx,double cy,double rx,double ry){
-        double dx=(x-cx)/Math.max(.01,rx),dy=(y-cy)/Math.max(.01,ry);
+        double dx=(x-cx)/Math.max(.01,rx*(y>cy?1.18: .85)),dy=(y-cy)/Math.max(.01,ry);
         double v=unit((Math.sqrt(dx*dx+dy*dy)-.8)/.8);return v*v*(3-2*v);
     }
     static int blend(int a,int b,double t){
@@ -38,29 +38,39 @@ public final class PortraitDevelop {
             }
         }
     }
-    static float[] matte(int[] g,int w,int h,double cx,double cy,double rx,double ry,Runnable check){
+    // Face detector estimates eyes and a torso-centred geometry. The head and
+    // lower body use separate seed regions; background beside the head must not
+    // inherit the much wider shoulder prior. A tap without a face keeps the generic prior.
+    private static double distancePrior(double x,double y,double cx,double cy,double rx,double ry,boolean face){
+        if(!face)return Math.hypot((x-cx)/Math.max(.01,rx*(y>cy?1.18:.85)),(y-cy)/Math.max(.01,ry));
+        double head=Math.hypot((x-cx)/Math.max(.01,.76*rx),(y-(cy-.32*ry))/Math.max(.01,.48*ry));
+        double torso=Math.hypot((x-cx)/Math.max(.01,rx*(1.1+.65*Math.max(0,(y-cy)/ry))),(y-(cy+.65*ry))/Math.max(.01,.82*ry));
+        return Math.min(head,torso);
+    }
+    static float[] matte(int[] g,int w,int h,double cx,double cy,double rx,double ry,Runnable check){return matte(g,w,h,cx,cy,rx,ry,false,check);}
+    static float[] matte(int[] g,int w,int h,double cx,double cy,double rx,double ry,boolean face,Runnable check){
         int n=w*h;float[] prior=new float[n],fg=new float[n],bg=new float[n];
         Arrays.fill(fg,1e9f);Arrays.fill(bg,1e9f);
         int nf=0,nb=0;
         for(int y=0;y<h;y++){check.run();for(int x=0;x<w;x++){
-            int k=y*w+x;double d=Math.hypot((x/(double)w-cx)/Math.max(.01,rx),(y/(double)h-cy)/Math.max(.01,ry));
-            prior[k]=(float)mask(x/(double)w,y/(double)h,cx,cy,rx,ry);
-            if(d<=.58){fg[k]=0;nf++;}if(d>=1.65){bg[k]=0;nb++;}
+            int k=y*w+x;double yy=y/(double)h,d=distancePrior(x/(double)w,yy,cx,cy,rx,ry,face);
+            double z=unit((d-.8)/(face?.53:.8));prior[k]=(float)(z*z*(3-2*z));
+            if(d<=.58){fg[k]=0;nf++;}if(d>=(face?1.40:1.65)){bg[k]=0;nb++;}
         }}
         if(nf==0||nb==0)return prior;
         for(int i=0;i<3;i++){sweep(fg,g,w,h,false,check);sweep(fg,g,w,h,true,check);sweep(bg,g,w,h,false,check);sweep(bg,g,w,h,true,check);}
         float[] out=new float[n];
         for(int k=0;k<n;k++){
-            if(prior[k]==0||fg[k]==0){out[k]=0;continue;}if(bg[k]==0){out[k]=1;continue;}
+            if(fg[k]==0){out[k]=0;continue;}if(bg[k]==0){out[k]=1;continue;}
             double q=fg[k]/(fg[k]+bg[k]+1e-6);
             // Strongly uncertain edges err on the side of keeping foreground.
-            double evidence=unit((q-.42)/.26);evidence=evidence*evidence*(3-2*evidence);
-            out[k]=(float)Math.min(1,Math.max(0,.35*prior[k]+.65*evidence));
+            double evidence=unit((q-.36)/.24);evidence=evidence*evidence*(3-2*evidence);
+            out[k]=(float)Math.min(1,Math.max(0,.15*prior[k]+.85*evidence));
         }
         // Joint edge-aware refinement at the low-resolution guide.
         float[] refined=out.clone();
         for(int y=1;y<h-1;y++){check.run();for(int x=1;x<w-1;x++){int k=y*w+x;
-            if(prior[k]==0||bg[k]==0)continue;
+            if(fg[k]==0||bg[k]==0)continue;
             double s=0,z=0;for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
                 int q=k+dy*w+dx;double v=distance(g[k],g[q])/48.0,weight=1/(1+v*v);
                 s+=weight*out[q];z+=weight;}
@@ -92,22 +102,24 @@ public final class PortraitDevelop {
     private static int clip(double v){return (int)Math.round(Math.max(0,Math.min(255,v)));}
     static int[] blur(int[] p,int w,int h,int radius){float[] all=new float[p.length];Arrays.fill(all,1);return aperture(p,all,w,h,radius,()->{});}
     public static void apply(File f,int w,int h,int[] guide,int pw,int ph,double cx,double cy,double rx,double ry,int strength,Runnable check)throws IOException{
+        apply(f,w,h,guide,pw,ph,cx,cy,rx,ry,strength,false,check);
+    }
+    public static void apply(File f,int w,int h,int[] guide,int pw,int ph,double cx,double cy,double rx,double ry,int strength,boolean face,Runnable check)throws IOException{
         if(strength<=0)return;
-        float[] matte=matte(guide,pw,ph,cx,cy,rx,ry,check);
-        int radius=Math.max(2,(int)(Math.min(pw,ph)*.045*strength/55.0));
+        float[] matte=matte(guide,pw,ph,cx,cy,rx,ry,face,check);
+        int radius=Math.max(2,(int)(Math.min(pw,ph)*.065*strength/55.0));
         int[] bg=aperture(guide,matte,pw,ph,radius,check);
         byte[] row=new byte[w*4];int[] idx=new int[4];double[] weights=new double[4];
         try(RandomAccessFile r=new RandomAccessFile(f,"rw")){
             for(int y=0;y<h;y++){check.run();long pos=(long)y*w*4;r.seek(pos);r.readFully(row);
                 double sy=y*(ph-1.0)/Math.max(1,h-1);int iy=(int)sy,ny=Math.min(ph-1,iy+1);
                 for(int x=0;x<w;x++){
-                    if(mask(x/(double)w,y/(double)h,cx,cy,rx,ry)==0)continue;
                     double sx=x*(pw-1.0)/Math.max(1,w-1);int ix=(int)sx,nx=Math.min(pw-1,ix+1),q=x*4;
                     int a=0xff000000|(row[q+1]&255)<<16|(row[q+2]&255)<<8|(row[q+3]&255);
                     idx[0]=iy*pw+ix;idx[1]=iy*pw+nx;idx[2]=ny*pw+ix;idx[3]=ny*pw+nx;
                     double u=sx-ix,v=sy-iy;weights[0]=(1-u)*(1-v);weights[1]=u*(1-v);weights[2]=(1-u)*v;weights[3]=u*v;
                     double sum=0,t=0;for(int i=0;i<4;i++){double d=distance(a,guide[idx[i]])/64.0,k=weights[i]/(1+d*d);sum+=k;t+=k*matte[idx[i]];}
-                    t=t/Math.max(1e-9,sum)*Math.min(1,strength/70.0);if(t<=0)continue;
+                    t=t/Math.max(1e-9,sum);t=unit((t-.05)/.90)*Math.min(1,strength/20.0);if(t<=0)continue;
                     int b=blend(blend(bg[idx[0]],bg[idx[1]],u),blend(bg[idx[2]],bg[idx[3]],u),v),z=blend(a,b,t);
                     row[q+1]=(byte)(z>>16);row[q+2]=(byte)(z>>8);row[q+3]=(byte)z;
                 }r.seek(pos);r.write(row);

@@ -16,15 +16,17 @@ public final class TextureDevelop {
         void next(){if(++y>=h)return;int[] first=rows[0],lum=lumas[0];System.arraycopy(rows,1,rows,0,8);System.arraycopy(lumas,1,lumas,0,8);rows[8]=first;lumas[8]=lum;System.arraycopy(a,Math.min(h-1,y+4)*w,first,0,w);for(int x=0;x<w;x++)lum[x]=l(first[x]);}
     }
     private static double mean(Window v,int x,int radius){return (4*v.luminance(x,0,0)+2*(v.luminance(x,-radius,0)+v.luminance(x,radius,0)+v.luminance(x,0,-radius)+v.luminance(x,0,radius))+v.luminance(x,-radius,-radius)+v.luminance(x,-radius,radius)+v.luminance(x,radius,-radius)+v.luminance(x,radius,radius))/16.0;}
-    public static void denoise(int[] a,int w,int h,int strength,Runnable check){
+    public static void denoise(int[] a,int w,int h,int strength,Runnable check){denoise(a,w,h,strength,false,check);}
+    static void denoise(int[] a,int w,int h,int strength,boolean residualAdaptive,Runnable check){
         if(strength<=0||w<9||h<9)return;NoiseMap noise=new NoiseMap(a,w,h);Window v=new Window(a,w,h);double amount=strength/100.0;
         for(int y=0;y<h;y++,v.next()){check.run();for(int x=0;x<w;x++){
             int p=v.p(x,0,0),l=l(p);double m1=mean(v,x,1),m2=mean(v,x,2),m4=mean(v,x,4),sigma=noise.at(x,y),nv=sigma*sigma;
             double sum=0,sq=0,cr=0,cb=0,cw=0;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){int q=v.p(x,i,j),z=v.luminance(x,i,j);sum+=z;sq+=z*z;double d=(z-l)/Math.max(5,3*sigma);double k=1.0/(1+i*i+j*j)/(1+d*d);cw+=k;cr+=k*(((q>>16)&255)-z);cb+=k*((q&255)-z);}
             double variance=Math.max(0,sq/25-sum*sum/625),signal=Math.max(0,variance-nv);double retain=signal/(signal+nv+1);double edge=unit(Math.abs(m1-m4)/(3*sigma+4));double protect=Math.max(retain,edge*.85);
-            double k1=1-amount*(1-protect)*.94,k2=1-amount*(1-protect)*.65,k4=1-amount*(1-protect)*.32;
+            double localAmount=residualAdaptive?amount*(.70+.30*unit((sigma-1)/3))*(1-.18*protect):amount;
+            double k1=1-localAmount*(1-protect)*.94,k2=1-localAmount*(1-protect)*.65,k4=1-localAmount*(1-protect)*.32;
             double yy=m4+k4*(m2-m4)+k2*(m1-m2)+k1*(l-m1);
-            double cMix=unit(amount*1.55)*(1-.45*protect);double r0=((p>>16)&255)-l,b0=(p&255)-l;
+            double cMix=unit((residualAdaptive?localAmount:amount)*1.55)*(1-.45*protect);double r0=((p>>16)&255)-l,b0=(p&255)-l;
             a[y*w+x]=rgb(yy,r0+cMix*(cr/cw-r0),b0+cMix*(cb/cw-b0));
         }}
     }

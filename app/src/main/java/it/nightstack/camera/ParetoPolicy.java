@@ -9,10 +9,11 @@ public final class ParetoPolicy {
         if(requested==Fusion.Mode.PORTRAIT)return Fusion.Mode.DENOISE;
         if(requested!=Fusion.Mode.NATURAL)return requested;
         if(!scene.valid)return Fusion.Mode.NATURAL;
-        if(scene.highlights>=.035&&scene.shadows>=.20&&scene.mean>=35)return Fusion.Mode.HDR;
+        if(scene.mean>=35&&((scene.highlights>=.035&&scene.shadows>=.20)||(scene.highlights>=.05&&scene.highlights<.40&&scene.mean<220)))return Fusion.Mode.HDR;
         if(scene.mean<45 || scene.mean<65 && scene.shadows>.55)return Fusion.Mode.NIGHT;
         return Fusion.Mode.DENOISE;
     }
+    public static boolean fastAuto(SmartCapturePolicy.Scene scene,Fusion.Mode requested,Fusion.Mode effective,int profile,boolean automatic){return automatic&&profile!=MANUAL&&profile!=CLEAN&&requested==Fusion.Mode.NATURAL&&effective==Fusion.Mode.DENOISE&&scene.valid&&scene.mean>=125&&scene.shadows<.08&&scene.highlights<.025&&Double.isFinite(scene.snrProxy)&&scene.snrProxy>=45;}
     public static Fusion.Options options(Fusion.Options base, int profile, Fusion.Mode requested, SmartCapturePolicy.Scene scene){
         if(profile==MANUAL || requested==Fusion.Mode.DETAIL || requested==Fusion.Mode.DENOISE)return base;
         int sharp=profile==NATURAL?65:profile==CLEAN?35:45;

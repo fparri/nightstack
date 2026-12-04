@@ -3,6 +3,7 @@ package it.nightstack.camera;
  * Weights combine exposure, saturation, contrast and motion confidence. */
 public final class MultiscaleExposure {
  private final int w,h; private final int[] ref,ws,hs; private final float[][] sum,weight; private final byte[] support; private int exposures;
+ private static final double[] WELL=new double[256];static{for(int i=0;i<256;i++){double a=(i/255.-.5)/.24;WELL[i]=Math.exp(-.5*a*a);}}
  private static final double[] LINEAR=new double[256]; static{for(int i=0;i<256;i++){double v=i/255.;LINEAR[i]=v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);}}
  public MultiscaleExposure(int[] reference,int w,int h,Runnable check){if(w<1||h<1||(long)w*h!=reference.length)throw new IllegalArgumentException();this.w=w;this.h=h;ref=reference;int a=w,b=h,n=1;while(n<4&&Math.min(a,b)>8){a=(a+1)/2;b=(b+1)/2;n++;}ws=new int[n];hs=new int[n];sum=new float[n][];weight=new float[n][];support=new byte[w*h];a=w;b=h;for(int i=0;i<n;i++){ws[i]=a;hs[i]=b;sum[i]=new float[a*b*3];weight[i]=new float[a*b];a=(a+1)/2;b=(b+1)/2;}accumulate(reference,0,true,check);}
  private static int clip(float v){return Math.max(0,Math.min(255,Math.round(v)));}
@@ -13,7 +14,7 @@ public final class MultiscaleExposure {
  private void accumulate(int[] input,double ev,boolean first,Runnable check){int n=w*h;float[] colors=new float[3*n],wt=new float[n];int[] lut=new int[256];double scale=Math.pow(2,-ev);for(int i=0;i<256;i++)lut[i]=normalized(i,scale);
   for(int y=0;y<h;y++){check.run();for(int x=0;x<w;x++){int i=y*w+x,p=input[i],q=ref[i];boolean valid=first||p>=0;if(!valid)p=q;int r=(p>>>16)&255,g=(p>>>8)&255,b=p&255;colors[3*i]=r;colors[3*i+1]=g;colors[3*i+2]=b;if(!valid)continue;int l=NoiseMap.luma(p),ql=NoiseMap.luma(q);double confidence=1;
    if(!first){int nl=(77*lut[r]+150*lut[g]+29*lut[b])>>8;double error=Math.abs(nl-ql);if(ev<0&&ql>225)error=Math.max(0,ql-nl-18);if(ev>0&&ql<24)error=Math.max(0,nl-ql-12);confidence=1-ramp(error,10,42);if(confidence<.001)continue;support[i]=(byte)Math.max(support[i]&255,Math.round(255*confidence));}
-   int lap=Math.abs(4*l-lum(input,y*w+Math.max(0,x-1),first)-lum(input,y*w+Math.min(w-1,x+1),first)-lum(input,Math.max(0,y-1)*w+x,first)-lum(input,Math.min(h-1,y+1)*w+x,first));double mean=(r+g+b)/3.,sat=Math.sqrt(((r-mean)*(r-mean)+(g-mean)*(g-mean)+(b-mean)*(b-mean))/3.)/255.;double a=(r/255.-.5)/.24,c=(g/255.-.5)/.24,d=(b/255.-.5)/.24;wt[i]=(float)((.035+lap/255.)*(.08+sat)*(.001+Math.exp(-.5*(a*a+c*c+d*d)))*confidence+(first?1e-7:0));}}
+   int lap=Math.abs(4*l-lum(input,y*w+Math.max(0,x-1),first)-lum(input,y*w+Math.min(w-1,x+1),first)-lum(input,Math.max(0,y-1)*w+x,first)-lum(input,Math.min(h-1,y+1)*w+x,first));double mean=(r+g+b)/3.,sat=Math.sqrt(((r-mean)*(r-mean)+(g-mean)*(g-mean)+(b-mean)*(b-mean))/3.)/255.;wt[i]=(float)((.035+lap/255.)*(.08+sat)*(.001+WELL[r]*WELL[g]*WELL[b])*confidence+(first?1e-7:0));}}
   for(int k=0;k<sum.length;k++){int cw=ws[k],ch=hs[k];float[] lower=k+1<sum.length?down(colors,cw,ch,3,check):null,next=k+1<sum.length?down(wt,cw,ch,1,check):null;for(int y=0;y<ch;y++){check.run();for(int x=0;x<cw;x++){int i=y*cw+x;float z=wt[i];weight[k][i]+=z;for(int c=0;c<3;c++)sum[k][3*i+c]+=z*(colors[3*i+c]-(lower==null?0:up(lower,ws[k+1],hs[k+1],x,y,c)));}}colors=lower;wt=next;}
  }
  private static final int[] K={1,4,6,4,1};

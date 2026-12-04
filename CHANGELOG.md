@@ -1,5 +1,15 @@
 # Changelog NightStack
 
+## 1.0.0-rc2 – Performance & Quality
+
+- Correzione candidata anteprima frontale: stream preferenziale 4:3, fit uniforme, refresh trasformazione, crop del punto Ritratto e diagnostica view. Da verificare su entrambi gli ID anteriori.
+- Fast Auto prudente (due frame, nessun denoise/sharpening spaziale con luce/segnale elevati); Auto HDR rileva alte luci localizzate. Bracket adattivo −2 EV da 5% alte luci.
+- Motore Notte Automatico (YUV se coerente, altrimenti RGB), override RGB/YUV nel Laboratorio. Migrazione predefinita ad Automatico; opzione direzionale resta sperimentale.
+- Accumulo HDR preallineato C++ scalare sperimentale, OFF di default su Android (microbenchmark desktop più lento di Java), parità con Java; LUT peso piramide, warp preliminare luminanza C++ e cache coordinate direzionali, fallback Java. Non ancora warp+accumulo unificati o NEON HDR integrale.
+- AF multiscala con penalità rumore, finestra per nuove posizioni 8,5 s; incertezza mantenuta nel report. Ritratto testa/busto, sfondo più deciso, radius più ampio e face assist anche dopo tap compatibile; tempo dedicato. No segmentazione semantica.
+- Denoise adattivo al rumore residuo nei percorsi DENOISE, recupero texture Dettaglio, fattore SR auto quando abilitato. Omissione fase 03 duplicata per denoise zero nei percorsi non-Notte.
+- Test e limiti in TEST_RESULTS.txt. VersionCode 26, applicationId e firma invariati. Collo di bottiglia Android, geometria frontale, AF e qualità Ritratto da ricollaudare; RC2 non è ancora stabile.
+
 ## 1.0.0-rc1 – Unified Computational Camera
 
 - Ritratto con matte classico guidato da contorni RGB, semi geometrici, raffinamento locale, apertura circolare normalizzata con peso di sfondo e composizione edge-aware. No profondità o modelli esterni.

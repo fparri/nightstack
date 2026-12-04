@@ -5,9 +5,10 @@ public final class FineTileAlignment {
     private static final int CELL=32,R=12;
     final int nx,ny,gx,gy;final float[] dx,dy,confidence;
     public interface Sampler {int luma(double x,double y);}
-    public FineTileAlignment(int[] ref,int w,int h,int left,int top,Sampler src,Runnable check){
+    public FineTileAlignment(int[] ref,int w,int h,int left,int top,Sampler src,Runnable check){this(ref,w,h,left,top,src,null,check);}
+    FineTileAlignment(int[] ref,int w,int h,int left,int top,Sampler src,short[] coarse,Runnable check){
         gx=left/CELL;gy=top/CELL;nx=(left+w-1)/CELL-gx+2;ny=(top+h-1)/CELL-gy+2;dx=new float[nx*ny];dy=new float[nx*ny];confidence=new float[nx*ny];java.util.Arrays.fill(confidence,1);
-        short[] source=new short[w*h],reference=new short[w*h];ParallelBands.sum(w,h,(start,end)->{for(int y=start;y<end;y++){check.run();for(int x=0;x<w;x++){source[y*w+x]=(short)src.luma(x,y);reference[y*w+x]=(short)NoiseMap.luma(ref[y*w+x]);}}return 0;});
+        short[] source=coarse==null?new short[w*h]:coarse,reference=new short[w*h];ParallelBands.sum(w,h,(start,end)->{for(int y=start;y<end;y++){check.run();for(int x=0;x<w;x++){if(coarse==null)source[y*w+x]=(short)src.luma(x,y);reference[y*w+x]=(short)NoiseMap.luma(ref[y*w+x]);}}return 0;});
         if(NativeRegistration.run(reference,source,w,h,left,top,gx,gy,nx,ny,dx,dy,confidence)){check.run();return;}
         java.util.Arrays.fill(dx,0);java.util.Arrays.fill(dy,0);java.util.Arrays.fill(confidence,1);
         short[] a=smooth(reference,w,h),b=smooth(source,w,h);
