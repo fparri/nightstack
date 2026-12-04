@@ -6,8 +6,10 @@ public final class ParetoPolicy {
     public static final int NATURAL=0, BALANCED=1, CLEAN=2, MANUAL=3;
     public static int profile(int value){return Math.max(0,Math.min(3,value));}
     public static Fusion.Mode effectiveMode(Fusion.Mode requested, SmartCapturePolicy.Scene scene){
+        if(requested==Fusion.Mode.PORTRAIT)return Fusion.Mode.DENOISE;
         if(requested!=Fusion.Mode.NATURAL)return requested;
         if(!scene.valid)return Fusion.Mode.NATURAL;
+        if(scene.highlights>=.035&&scene.shadows>=.20&&scene.mean>=35)return Fusion.Mode.HDR;
         if(scene.mean<45 || scene.mean<65 && scene.shadows>.55)return Fusion.Mode.NIGHT;
         return Fusion.Mode.DENOISE;
     }
@@ -20,6 +22,7 @@ public final class ParetoPolicy {
             double strength=scene.mean>=100?.35:scene.mean>=65?.55:.75;
             noise=(int)Math.round(noise*strength);
         }
+        if(effective!=Fusion.Mode.NIGHT && Double.isFinite(scene.snrProxy)){double q=Math.max(0,Math.min(1,(scene.snrProxy-8)/40));noise=(int)Math.round(noise*(1-.22*q));sharp=(int)Math.round(sharp*(.70+.30*q));}
         return new Fusion.Options(sharp,noise,base.hdr,base.ghost,base.best,base.rotation,base.superResolution,base.multiBand,base.adaptiveNight,base.nightIso,base.nightExposure,base.srScaleQuarter);
     }
     public static int frameCount(SmartCapturePolicy.Scene scene,int maximum,Fusion.Mode effective,boolean sr,boolean stable,boolean automatic){

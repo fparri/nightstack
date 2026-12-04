@@ -119,3 +119,51 @@ extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistrati
  unsigned workers=n>=160000?std::max(1u,std::min(4u,std::thread::hardware_concurrency())):1u;std::vector<std::thread> pool;try{for(unsigned k=1;k<workers;k++)pool.emplace_back(band,int(int64_t(n)*k/workers),int(int64_t(n)*(k+1)/workers));band(0,n/workers);}catch(...){for(auto& x:pool)if(x.joinable())x.join();return JNI_FALSE;}for(auto& x:pool)x.join();e->SetIntArrayRegion(jo,0,n,out.data());if(jb&&jf)e->SetByteArrayRegion(jb,0,n,conf.data());return e->ExceptionCheck()?JNI_FALSE:JNI_TRUE;
  }catch(...){return JNI_FALSE;}
 }
+
+// Port of the fractional pre-tone filter. No change to numerical policy; tile bounded.
+extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistration_nightFilterTile(JNIEnv* e,jclass,jfloatArray jr,jfloatArray jg,jfloatArray jb,jint w,jint h,jfloatArray js,jint nx,jint ny,jdouble amount,jdouble a,jdouble b0,jdouble weight){
+ const int64_t n=int64_t(w)*h;if(w<=0||h<=0||n>2000000||nx!=(w+31)/32||ny!=(h+31)/32||e->GetArrayLength(js)!=nx*ny)return JNI_FALSE;
+ jfloatArray arrays[]={jr,jg,jb,js};for(int k=0;k<3;k++)if(e->GetArrayLength(arrays[k])!=n)return JNI_FALSE;
+ std::vector<float> vy,vu,vv;try{vy.resize(n);vu.resize(n);vv.resize(n);}catch(...){return JNI_FALSE;}
+ jfloat* p[4]={};for(int k=0;k<4;k++){p[k]=e->GetFloatArrayElements(arrays[k],nullptr);if(!p[k]){for(int j=0;j<k;j++)e->ReleaseFloatArrayElements(arrays[j],p[j],JNI_ABORT);return JNI_FALSE;}}
+ const float *sig=p[3];float *r=p[0],*g=p[1],*b=p[2],*y=vy.data(),*u=vu.data(),*v=vv.data();
+ int i0=0;
+#if defined(__aarch64__)
+ for(;i0+3<n;i0+=4){auto rr=vld1q_f32(r+i0),gg=vld1q_f32(g+i0),bb=vld1q_f32(b+i0);auto z=vmulq_n_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(rr,77.f),vmulq_n_f32(gg,150.f)),vmulq_n_f32(bb,29.f)),1.f/256.f);vst1q_f32(y+i0,z);vst1q_f32(u+i0,vsubq_f32(rr,z));vst1q_f32(v+i0,vsubq_f32(bb,z));}
+#endif
+ for(;i0<n;i0++){float z=(77*r[i0]+150*g[i0]+29*b[i0])/256;y[i0]=z;u[i0]=r[i0]-z;v[i0]=b[i0]-z;}
+
+ auto clamp=[](double v,double lo,double hi){return std::max(lo,std::min(hi,v));};
+ auto band=[&](int from,int to){for(int j=from;j<to;j++)for(int x=0;x<w;x++){
+  const int i=j*w+x;const double z=y[i];double sx=clamp((x+.5)/32.-.5,0,nx-1),sy0=clamp((j+.5)/32.-.5,0,ny-1);int ix=int(sx),iy=int(sy0),ix1=std::min(nx-1,ix+1),iy1=std::min(ny-1,iy+1);float fx=float(sx-ix),fy=float(sy0-iy);
+  double s=(1-fy)*((1-fx)*sig[iy*nx+ix]+fx*sig[iy*nx+ix1])+fy*((1-fx)*sig[iy1*nx+ix]+fx*sig[iy1*nx+ix1]);
+  const double prior=std::sqrt(std::max(0.,a*z+b0)/std::max(1.,weight));s=std::max(s,std::min(s+1.5,prior*.65));double sy=0,ss=0,sw=0,cr=0,cb=0,cw=0;const double den=std::max(2.,2.5*s),den2=std::max(3.,3+z*.06);
+  for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){int q=std::clamp(j+dy,0,h-1)*w+std::clamp(x+dx,0,w-1);double d=(y[q]-z)/den,k=1/(1+d*d);sy+=k*y[q];ss+=k*y[q]*y[q];sw+=k;}
+  double avg=sy/sw,var=std::max(0.,ss/sw-avg*avg),retain=var/(var+s*s+1);r[i]=float(z+(avg-z)*amount*.65*(1-retain));
+  for(int dy=-8;dy<=8;dy+=4)for(int dx=-8;dx<=8;dx+=4){int q=std::clamp(j+dy,0,h-1)*w+std::clamp(x+dx,0,w-1);double d=(y[q]-z)/den2,k=1/((1+d*d)*(1+(dx*dx+dy*dy)/64.));cr+=k*u[q];cb+=k*v[q];cw+=k;}
+  double cm=std::min(.96,amount*1.5)*(1-.4*clamp(z/90,0,1));g[i]=float(u[i]+cm*(cr/cw-u[i]));b[i]=float(v[i]+cm*(cb/cw-v[i]));
+ }};
+ if(n>=160000&&std::thread::hardware_concurrency()>1){try{std::thread worker(band,0,h/2);band(h/2,h);worker.join();}catch(...){band(0,h);}}else band(0,h);
+ for(int k=0;k<4;k++)e->ReleaseFloatArrayElements(arrays[k],p[k],k<3?0:JNI_ABORT);return JNI_TRUE;
+}
+
+// One call per tile/frame, reuse Java scratch. Exact scalar arithmetic (no fast-math).
+extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistration_yuvAccumulate(JNIEnv* e,jclass,jintArray jr,jintArray jp,jbyteArray jc,jint w,jint h,jdouble rel,jdoubleArray jt,jfloatArray jsu,jfloatArray jsv,jfloatArray jys,jfloatArray jyw,jfloatArray jsq,jfloatArray jus,jfloatArray jvs,jfloatArray jcw,jfloatArray jtmp){
+    const int64_t n64=int64_t(w)*h;if(w<2||h<2||(w&1)||(h&1)||n64>2000000)return JNI_FALSE;int n=int(n64),cw=w/2,ch=h/2,nc=cw*ch,nx=(cw+15)/16,ng=nx*((ch+15)/16);
+    if(!jr||!jp||!jt||e->GetArrayLength(jr)!=n||e->GetArrayLength(jp)!=n||e->GetArrayLength(jt)!=n||(jc&&e->GetArrayLength(jc)!=n))return JNI_FALSE;
+    jfloatArray a[]={jsu,jsv,jys,jyw,jsq,jus,jvs,jcw,jtmp};int sizes[]={ng,ng,n,n,n,nc,nc,nc,n};for(int i=0;i<9;i++)if((i!=4||a[i])&&(!a[i]||e->GetArrayLength(a[i])!=sizes[i]))return JNI_FALSE;
+    jint* ref=e->GetIntArrayElements(jr,nullptr);jint* p=ref?e->GetIntArrayElements(jp,nullptr):nullptr;jdouble* th=p?e->GetDoubleArrayElements(jt,nullptr):nullptr;jbyte* conf=th&&jc?e->GetByteArrayElements(jc,nullptr):nullptr;jfloat* f[9]={};bool ok=ref&&p&&th&&(!jc||conf);
+    if(ok)for(int i=0;i<9;i++){if(!a[i])continue;f[i]=e->GetFloatArrayElements(a[i],nullptr);if(!f[i]){ok=false;break;}}
+    if(ok){float *su=f[0],*sv=f[1],*ys=f[2],*yw=f[3],*sq=f[4],*us=f[5],*vs=f[6],*cweight=f[7],*weights=f[8];
+        auto gate=[](double d,double t){if(d>=3*t)return 0.;double z=d/(3*t),a=1-z*z;return a*a;};auto y=[&](int i){return (ref[i]>>16)&255;};
+        // Clear invalid samples in bulk, including ARM NEON.
+#if defined(__aarch64__)
+        int k0=0;for(;k0+3<n;k0+=4)vst1q_f32(weights+k0,vdupq_n_f32(0));for(;k0<n;k0++)weights[k0]=0;
+#else
+        std::fill(weights,weights+n,0.f);
+#endif
+        for(int j=0;j<h;j++)for(int i=0;i<w;i++){int k=j*w+i;if(p[k]<0)continue;int l=j*w+std::max(0,i-1),r=j*w+std::min(w-1,i+1),t=std::max(0,j-1)*w+i,b=std::min(h-1,j+1)*w+i;int z=(p[k]>>16)&255;double d=z-y(k);int a=std::abs(y(l)-y(r))<=std::abs(y(t)-y(b))?l:t,c=a==l?r:b;double sum=d;int count=1;if(p[a]>=0){sum+=((p[a]>>16)&255)-y(a);count++;}if(p[c]>=0){sum+=((p[c]>>16)&255)-y(c);count++;}double threshold=th[k],quality=(conf?uint8_t(conf[k])/255.:1.)*rel;double weight=quality*gate(std::abs(d),threshold*1.6)*gate(std::abs(sum/count),threshold);if(yw[k]>=2)weight*=gate(double(std::abs(float(z)-ys[k]/yw[k])),threshold*1.8);weights[k]=float(weight);ys[k]=float(ys[k]+weight*z);yw[k]=float(yw[k]+weight);if(sq)sq[k]=float(sq[k]+weight*weight);}
+        for(int j=0;j<ch;j++)for(int i=0;i<cw;i++){int k=j*cw+i,q=2*j*w+2*i,g=j/16*nx+i/16;double ws=0,uu=0,vv=0;for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){int m=q+dy*w+dx;if(p[m]<0)continue;double a=weights[m];int u=(p[m]>>8)&255,v=p[m]&255;a*=gate(double(std::abs(float(u)-us[k]/cweight[k])),double(3.f+2.f*su[g]))*gate(double(std::abs(float(v)-vs[k]/cweight[k])),double(3.f+2.f*sv[g]));ws+=a;uu+=a*u;vv+=a*v;}us[k]=float(us[k]+uu*.25);vs[k]=float(vs[k]+vv*.25);cweight[k]=float(cweight[k]+ws*.25);}
+    }
+    for(int i=0;i<9;i++)if(f[i])e->ReleaseFloatArrayElements(a[i],f[i],ok&&i>=2?0:JNI_ABORT);if(conf)e->ReleaseByteArrayElements(jc,conf,JNI_ABORT);if(th)e->ReleaseDoubleArrayElements(jt,th,JNI_ABORT);if(p)e->ReleaseIntArrayElements(jp,p,JNI_ABORT);if(ref)e->ReleaseIntArrayElements(jr,ref,JNI_ABORT);return ok?JNI_TRUE:JNI_FALSE;
+}

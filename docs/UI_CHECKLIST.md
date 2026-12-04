@@ -1,14 +1,12 @@
-# UI: checklist di collaudo 0.16.0
+# Collaudo UI / Camera2 — 1.0.0-rc1
 
-- Prima installazione: Auto, resa Equilibrata, fotogrammi Auto; verificare scatto.
-- Aggiornamento: preferenze manuali, risoluzione JPEG, GPU e benchmark conservati.
-- Riga modalità: Auto/Notte/HDR; Laboratorio → Dettaglio o Anti-rumore → Salva; ritorno ad Auto.
-- Pannello Pro: scelta resa immediata; opzioni driver solo se supportate.
-- Selettore MP: Qualità/Rapida, verifica dimensione effettiva, HDR/SR incompatibili con Rapida.
-- Fotogrammi: Auto e 4/8/12 fissi; controllare valori effettivi nel report.
-- Impostazioni: navigare fra tutte le categorie, torna al menu, Salva/Ripristina/Chiudi; verificare che la SR impostata resti memorizzata anche fuori da Dettaglio.
-- Laboratorio: slider Manuale, override motore/cache, GPU, NV21, benchmark; nessun benchmark nella UI principale.
-- Schermo piccolo, orizzontale, font grandi, TalkBack, target 48 dp, contrasto e barre sistema.
-- Interrompere uno scatto e verificare pulizia cache, ripresa anteprima e assenza di blocchi.
-- Comparatore: pinch, pan, 100%, Adatta, originale mantenuto.
-- Compilazione APK e test su Android/ARM64 da completare tramite CI e dispositivo.
+- Prima apertura con permessi, anteprima orientata correttamente, rotazione, sospensione e ritorno, scatti consecutivi, annullamento.
+- Auto / Notte / HDR / Ritratto dalla barra; Altro → Dettaglio / Anti-rumore. Apertura impostazioni e salvataggio preferenze. Icone, aree touch, lettura stato e progressi.
+- Sensori posteriore e frontale, selezione risoluzioni YUV, zoom e EV, tap-to-focus. Controllare corrispondenza crop/anteprima/finale. In caso di sessione incompatibile provare percorso Camera2 separato. Nessuna Camera1.
+- Notte: 8 frame, Equilibrata, YUV 12 MP; confrontare fusione diretta YUV ON/OFF. Controllare AF e dati gyro.
+- HDR: scena con finestra e ombre, metadati relativi EV, report del bracketing oppure fallback automatico.
+- Ritratto: soggetto singolo, prima tap-to-focus, poi automatico; intensità 55 e 0. Controllare capelli, contorni, altri soggetti, artefatti. Non è segmentazione semantica.
+- Dettaglio e Anti-rumore: stessa scena con trame fini, prima SR OFF poi ON se sufficiente cache.
+- Benchmark Standard; Completo per replay (tutte le parti con SHA256SUMS). Controllare galleria e confronto, spazio e pulizia dopo annullamento.
+
+Checklist da eseguire sul dispositivo; nessuna casella dichiarata collaudata su Android.

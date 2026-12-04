@@ -12,7 +12,7 @@ public final class Fusion {
     private static final int[] LINEAR16=new int[256];
     private static final float[] SRGB16=new float[65536];
     static {for(int i=0;i<256;i++){double x=i/255.0;LINEAR16[i]=(int)Math.round(65535*(x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4)));}for(int i=0;i<65536;i++){double x=i/65535.0;SRGB16[i]=(float)(255*(x<=.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-.055));}}
-    public enum Mode { NATURAL, NIGHT, HDR, DETAIL, DENOISE }
+    public enum Mode { NATURAL, NIGHT, HDR, DETAIL, DENOISE, PORTRAIT }
     private final Mode mode;
     public static final class Options {
         public final int sharp,noise,hdr,ghost,srScaleQuarter;
@@ -391,8 +391,10 @@ public final class Fusion {
         int[] out=finish(false);
         if(stages!=null)stages.stage(0,out,w,h);
         int sceneMedian=globalMedian>=0?globalMedian:median();
-        int[] curve=NightDevelop.curve(sceneMedian,globalP95>=0?globalP95:percentile95(),options.nightIso,options.nightExposure,options.adaptiveNight);
+        
         double tint=Double.isFinite(globalTint)?globalTint:nightTint();NightDevelop.Region grid=globalGrid!=null?globalGrid:nightGrid().region(0,0,w,h);
+        int[] curve=NightDevelop.sceneCurve(sceneMedian,globalP95>=0?globalP95:percentile95(),options.nightIso,options.nightExposure,options.adaptiveNight,grid.grid);
+        int finalNoise=NightDevelop.sceneNoise(options.noise,grid,options.nightExposure),finalSharp=NightDevelop.sceneSharp(options.sharp,grid,options.nightExposure);
         if(stages!=null){int[] preview=out.clone();NightDevelop.tone(preview,w,h,curve,tint,grid,this::checkCancelled);stages.stage(1,preview,w,h);}
         if(sumR!=null&&temporalBands==null){
             float[] rr=new float[out.length],gg=new float[out.length],bb=new float[out.length];
@@ -402,11 +404,11 @@ public final class Fusion {
         NightDevelop.chroma(out,w,h,options.noise,this::checkCancelled);
         NightDevelop.tone(out,w,h,curve,tint,grid,this::checkCancelled);}
         // Moderate multiscale Wiener-like cleanup after the strong nonlinear lift.
-        if(options.noise>0)TextureDevelop.denoise(out,w,h,options.noise*2/3,this::checkCancelled);
-        NightDevelop.luma(out,w,h,options.noise,sceneMedian,this::checkCancelled);
+        if(options.noise>0)TextureDevelop.denoise(out,w,h,finalNoise*2/3,this::checkCancelled);
+        NightDevelop.luma(out,w,h,finalNoise,sceneMedian,this::checkCancelled);
         if(stages!=null)stages.stage(2,out,w,h);
-        NightDevelop.contrast(out,w,h,options.sharp,this::checkCancelled);
-        int sharp=sceneMedian<30?options.sharp*2/3:options.sharp;
+        NightDevelop.contrast(out,w,h,finalSharp,this::checkCancelled);
+        int sharp=sceneMedian<30?finalSharp*2/3:finalSharp;
         if(sharp>0)TextureDevelop.sharpen(out,w,h,sharp,this::checkCancelled);
         NightDevelop.finalGamut(out,w,this::checkCancelled);
         return out;

@@ -9,7 +9,7 @@ public class ParetoPolicyTest {
   check(ParetoPolicy.effectiveMode(Fusion.Mode.NATURAL,dark)==Fusion.Mode.NIGHT,"dark auto");
   check(ParetoPolicy.effectiveMode(Fusion.Mode.NATURAL,bright)==Fusion.Mode.DENOISE,"bright auto");
   check(ParetoPolicy.effectiveMode(Fusion.Mode.NATURAL,invalid)==Fusion.Mode.NATURAL,"invalid auto neutral");
-  for(var mode:Fusion.Mode.values())if(mode!=Fusion.Mode.NATURAL)check(ParetoPolicy.effectiveMode(mode,dark)==mode,"explicit mode preserved");
+  for(var mode:Fusion.Mode.values())if(mode!=Fusion.Mode.NATURAL&&mode!=Fusion.Mode.PORTRAIT)check(ParetoPolicy.effectiveMode(mode,dark)==mode,"explicit mode preserved");
   var low=ParetoPolicy.options(base,ParetoPolicy.NATURAL,Fusion.Mode.NATURAL,bright);
   var high=ParetoPolicy.options(base,ParetoPolicy.CLEAN,Fusion.Mode.NATURAL,bright);
   check(low.noise<high.noise&&low.sharp>high.sharp&&high.noise<85,"adaptive profile");

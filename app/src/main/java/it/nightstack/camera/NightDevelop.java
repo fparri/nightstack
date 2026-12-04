@@ -16,6 +16,20 @@ public final class NightDevelop {
   target=m+dark*(target-m);double upper=Math.max(target,Math.min(225,Math.max(hi,145+Math.min(35,hi*.45))));upper=hi+dark*(upper-hi)*(1-.31*longCapture-.08*moderate*(1-longCapture));upper=Math.max(target,Math.min(upper,target+(hi-m)*6));if(hi==255)upper=255;
   int[] lut=new int[256];for(int i=0;i<256;i++){double v=i<=m?target*i/m*(1-dark*.48*(1-i/(double)m)):i<=hi?target+(upper-target)*(i-m)/(hi-m):upper+(255-upper)*(i-hi)/Math.max(1,255-hi);lut[i]=clip((int)Math.round(v));}lut[0]=0;lut[255]=255;return lut;
  }
+ /** Scene-driven lift: bright neutral midtones may be lifted even with long exposures;
+  * chromatic or already bright scenes retain the conservative v1 shoulder. */
+ static int[] sceneCurve(int median,int p95,int iso,double exposure,boolean extra,SceneGrid grid){
+  int[] old=curve(median,p95,iso,exposure,extra);if(grid==null)return old;
+  double mix=grid.lift(exposure);if(mix<=0)return old;
+  int m=Math.max(4,Math.min(254,median)),hi=Math.max(m+1,Math.min(255,p95));
+  double gain=Math.min(2.1,220.0/Math.max(32,grid.peak99));
+  double target=Math.max(old[m],Math.min(114,m*gain)),upper=Math.max(target,Math.max(old[hi],Math.min(190,hi*gain)));
+  if(hi==255)upper=255;
+  for(int i=1;i<255;i++){double v=i<=m?target*i/m*(.85+.15*i/m):i<=hi?target+(upper-target)*(i-m)/(hi-m):upper+(255-upper)*(i-hi)/Math.max(1,255-hi);old[i]=clip((int)Math.round(old[i]+mix*(v-old[i])));}
+  return old;
+ }
+ static int sceneNoise(int noise,Region region,double exposure){return region==null?noise:(int)Math.round(noise*(1-.18*region.grid.lift(exposure)));}
+ static int sceneSharp(int sharp,Region region,double exposure){return region==null?sharp:Math.min(100,sharp+(int)Math.round(Math.min(8,sharp)*region.grid.lift(exposure)));}
  /** Sparse robust temporal residual fit in JPEG luma units, not a sensor calibration. */
  static final class Noise {
   private final int[][] hist=new int[8][64];private final int[] count=new int[8];
@@ -34,8 +48,9 @@ public final class NightDevelop {
  /** Small bilateral grid estimated once from reference preview. Coordinates are global,
   * so adjacent tiles use the same local tone field. This is not a neural HDRnet model. */
  static final class SceneGrid {
-  static final int X=12,Y=12,Z=8; final float[] base=new float[X*Y*Z]; final int median,p95;
-  SceneGrid(int[] a,int w,int h,int m,int hi){median=m;p95=hi;double[] sums=new double[base.length],weights=new double[base.length];for(int y=0;y<h;y++)for(int x=0;x<w;x++){int v=l(a[y*w+x]);int gx=Math.min(X-1,x*X/w),gy=Math.min(Y-1,y*Y/h),gz=Math.min(Z-1,v*Z/256),i=(gy*X+gx)*Z+gz;sums[i]+=v;weights[i]++;}for(int y=0;y<Y;y++)for(int x=0;x<X;x++)for(int z=0;z<Z;z++){double s=0,n=0;for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){int xx=x+dx,yy=y+dy,zz=z+dz;if(xx<0||xx>=X||yy<0||yy>=Y||zz<0||zz>=Z)continue;int i=(yy*X+xx)*Z+zz;double k=1.0/(1+dx*dx+dy*dy+2*dz*dz);s+=k*sums[i];n+=k*weights[i];}base[(y*X+x)*Z+z]=(float)(n>0?s/n:median);}}
+  static final int X=12,Y=12,Z=8; final float[] base=new float[X*Y*Z]; final int median,p95,peak99;final double neutral;
+  double lift(double exposure){return clamp((exposure-.08)/.22,0,1)*clamp((neutral-.25)/.55,0,1)*clamp((150-peak99)/25.0,0,1)*clamp((105-median)/25.0,0,1);}
+  SceneGrid(int[] a,int w,int h,int m,int hi){median=m;p95=hi;int[] peaks=new int[256];int count=0,near=0;for(int p:a){int y=l(p),r=p>>16&255,g=p>>8&255,b=p&255,max=Math.max(r,Math.max(g,b)),min=Math.min(r,Math.min(g,b));peaks[max]++;if(y>8){count++;if(max-min<=Math.max(8,y*.45))near++;}}neutral=count>0?near/(double)count:0;int pk=0,pc=0;while(pk<255&&(pc+=peaks[pk])<a.length*.99)pk++;peak99=pk;double[] sums=new double[base.length],weights=new double[base.length];for(int y=0;y<h;y++)for(int x=0;x<w;x++){int v=l(a[y*w+x]);int gx=Math.min(X-1,x*X/w),gy=Math.min(Y-1,y*Y/h),gz=Math.min(Z-1,v*Z/256),i=(gy*X+gx)*Z+gz;sums[i]+=v;weights[i]++;}for(int y=0;y<Y;y++)for(int x=0;x<X;x++)for(int z=0;z<Z;z++){double s=0,n=0;for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){int xx=x+dx,yy=y+dy,zz=z+dz;if(xx<0||xx>=X||yy<0||yy>=Y||zz<0||zz>=Z)continue;int i=(yy*X+xx)*Z+zz;double k=1.0/(1+dx*dx+dy*dy+2*dz*dz);s+=k*sums[i];n+=k*weights[i];}base[(y*X+x)*Z+z]=(float)(n>0?s/n:median);}}
   double sample(double x,double y,double v){double gx=clamp(x*X-.5,0,X-1),gy=clamp(y*Y-.5,0,Y-1),gz=clamp(v*Z/256-.5,0,Z-1);int ix=(int)gx,iy=(int)gy,iz=(int)gz;double fx=gx-ix,fy=gy-iy,fz=gz-iz,sum=0;for(int j=0;j<2;j++)for(int i=0;i<2;i++)for(int k=0;k<2;k++)sum+=base[(Math.min(Y-1,iy+j)*X+Math.min(X-1,ix+i))*Z+Math.min(Z-1,iz+k)]*(i==0?1-fx:fx)*(j==0?1-fy:fy)*(k==0?1-fz:fz);return sum;}
   Region region(int x,int y,int w,int h){return new Region(this,x,y,w,h);}
  }
@@ -62,7 +77,9 @@ public final class NightDevelop {
   * and curve interpolation retain those fractions; first RGB8 quantization is after tone. */
  static void preciseTone(int[] out,float[] r,float[] g,float[] b,int w,int h,int[] lut,double tint,int strength,double[] model,double weight,Runnable check){preciseTone(out,r,g,b,w,h,lut,tint,strength,model,weight,null,check);}
  static void preciseTone(int[] out,float[] r,float[] g,float[] b,int w,int h,int[] lut,double tint,int strength,double[] model,double weight,Region grid,Runnable check){
-  int n=out.length;float[] y=new float[n],u=new float[n],v=new float[n];NoiseMap map=new NoiseMap(out,w,h);double amount=strength/100.0;
+  int n=out.length;NoiseMap map=new NoiseMap(out,w,h);double amount=strength/100.0;
+  check.run();boolean nativeDone=NativeRegistration.nightFilter(r,g,b,w,h,map,amount,model,weight);check.run();
+  if(!nativeDone){float[] y=new float[n],u=new float[n],v=new float[n];
   for(int i=0;i<n;i++){if(i%w==0)check.run();float z=(77*r[i]+150*g[i]+29*b[i])/256;y[i]=z;u[i]=r[i]-z;v[i]=b[i]-z;}
   // A second set of channels is unnecessary: r,g,b become filtered luma and chroma.
   for(int j=0;j<h;j++){check.run();for(int x=0;x<w;x++){int i=j*w+x;double z=y[i],s=map.at(x,j),prior=Math.sqrt(Math.max(0,model[0]*z+model[1])/Math.max(1,weight));s=Math.max(s,Math.min(s+1.5,prior*.65));double sy=0,ss=0,sw=0,cr=0,cb=0,cw=0;
@@ -70,7 +87,7 @@ public final class NightDevelop {
     double avg=sy/sw,var=Math.max(0,ss/sw-avg*avg),retain=var/(var+s*s+1);r[i]=(float)(z+(avg-z)*amount*.65*(1-retain));
     for(int dy=-8;dy<=8;dy+=4)for(int dx=-8;dx<=8;dx+=4){int q=Math.max(0,Math.min(h-1,j+dy))*w+Math.max(0,Math.min(w-1,x+dx));double d=(y[q]-z)/Math.max(3,3+z*.06),a=1/((1+d*d)*(1+(dx*dx+dy*dy)/64.0));cr+=a*u[q];cb+=a*v[q];cw+=a;}
     double cm=Math.min(.96,amount*1.5)*(1-.4*clamp(z/90,0,1));g[i]=(float)(u[i]+cm*(cr/cw-u[i]));b[i]=(float)(v[i]+cm*(cb/cw-v[i]));
-  }}
+  }}}
   for(int i=0;i<n;i++){if(i%w==0)check.run();double z=clamp(r[i],0,255),d=tint*clamp(z/12,0,1),rr=g[i]-d*.586,bb=b[i]-d*.586,gg=-(77*rr+29*bb)/150;int lo=(int)z,hi=Math.min(255,lo+1);double mapped=lut[lo]+(z-lo)*(lut[hi]-lut[lo]);out[i]=render(grid==null?mapped:grid.map(mapped,z,i,w),rr,gg,bb,z);}
  }
  /** Filter before lifting shadows. Chroma and luma have distinct strengths. */

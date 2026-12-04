@@ -1,32 +1,21 @@
-NightStack 0.21.0 – Night Color Engine
-
-Ambiente desktop JVM 17 / JNI C++17. SDK Android non disponibile: nessun APK, nessun collaudo hardware o misura ARM.
-PASS: sintassi Java 17 (52 file); parse XML (22 file).
-PASS: replay reale A da ZIP suddivisi e C originale, 8/8 frame a 12 MP, heap 128 MiB, JPEG byte-identico al replay precedente alle ottimizzazioni.
-
-Replay A:
-NV21 range: FULL
-25% 50% 75% 100% 3000x4000; 8/8 accepted; mean weight 7.3443; decode 0.38s; fusion 33.17s; encode 1.00s; total 34.55s
-Registration: C++ JNI; SR applied: false; tile coverage 0.000
-SR reason: not_requested; tile: 512; pilot: 0/0
-
-Replay C:
-NV21 range: FULL
-25% 50% 75% 100% 3000x4000; 8/8 accepted; mean weight 6.3181; decode 0.47s; fusion 32.76s; encode 0.97s; total 34.19s
-Registration: C++ JNI; SR applied: false; tile coverage 0.000
-SR reason: native_yuv_no_sr; tile: 512; pilot: 0/0
-
-SHA256:
-beb76aa51ba2ee33ffd8d1c9d2148d1228282eff27edcdcf5e9999d59b6043dd  A/final.jpg
-c747e96ee6388e7c2389baee396b62e400599bcecfcd5fc088cf15f9ba54b8ca  C/final.jpg
-
-Luminanza media A 60,4526; C 60,3148; p95 120 entrambi; rosso 250–255 0% e rosso 255 0% entrambi; ICC 588 byte.
-Suite tests/run.sh NIGHTSTACK_NATIVE_TEST=1:
+NightStack 1.0.0-rc1 – Unified Computational Camera
+Suite JVM 17 / C++17 JNI desktop x86_64: exit 0.
+APK Android non compilato (SDK/Gradle non disponibili); NEON ARM, HAL e UI non collaudati.
+Analisi sintattica javac: 52 sorgenti app; 22 XML validi sintatticamente; ricerca import android.hardware.Camera: nessun risultato.
+Nuovi test: semi matte, riduzione contaminazione foreground, apertura circolare a copertura normalizzata, uniformità, proxy SNR, raffiche Auto/Ritratto, override manuali, HDR, cap esposizione in movimento, SHA-256 replay positivo e negativo.
+Replay completo: NightStack_BENCHMARK_20261130_211441_698.zip, test C, 8 NV21 12 MP, 3000x4000, tile 512, heap 128 MiB, JNI attivo. Versione 0.23 vs candidata dopo ottimizzazioni (prima delle ultime modifiche solo UI/salvataggio/checksum).
+0.23: totale 28.86 s, fusione 27.35 s, sviluppo 10.460 s.
+1.0 RC: totale 24.02 s, fusione 22.74 s, sviluppo 8.675 s.
+8/8 accettati, peso medio 6.3181 entrambi. JPEG identico SHA-256:
+c747e96ee6388e7c2389baee396b62e400599bcecfcd5fc088cf15f9ba54b8ca
+Singole esecuzioni desktop non isolate; baseline anche in concomitanza con test; non misura controllata né previsione ARM. Non c'è un ritratto reale di benchmark. Test HDR/SR e altre modalità sintetici, non nuove acquisizioni Android.
+Log finale:
 NATURAL maximum artificial tile-boundary jump: 0
 NIGHT maximum artificial tile-boundary jump: 0
 HDR maximum artificial tile-boundary jump: 1
 DETAIL maximum artificial tile-boundary jump: 0
 DENOISE maximum artificial tile-boundary jump: 0
+PORTRAIT maximum artificial tile-boundary jump: 0
 Rotation test: 0.762 -> 0.286 MSE
 PASS: SR phase diversity and no-upscale fallback; output 640 x 480
 PASS: anti-rumore MSE 5.09 -> 4.96; detail edge enhanced; HDR clipped highlights 255/255 -> 220/235; ignored EV detected.
@@ -50,6 +39,10 @@ PASS: adaptive YUV spatial luma MSE 13.963 -> 5.683, chroma 9.926 -> 2.178, text
 PASS: exact 16-bit weighted sums and fractional pre-tone, mean 79.63
 PASS: Night curve monotonic, endpoints, bright identity, neutral tint guard; synthetic dark mean 17.70 -> 73.72
 PASS: long exposure curve, saturated gradation, neutral white, global grid, preview tap/crop and 24-frame ZIP grouping
+PASS: scene adaptation, focus metric, filter parity hash 778142793
+PASS: portrait, HDR, YUV parity hash=-2128876876, weight=6.05902176272745
+PASS: edge matte, normalized circular aperture, adaptive preview policy, motion cap, HDR integrity
+PASS: replay verifies SHA-256 and rejects mismatched parts
 Texture amplitude old 0.829 / new 0.894
 PASS: flat MSE 57.73 -> 21.35; textured region old 23.85 / new 39.65
 PASS: texture-gated residual alignment
@@ -64,11 +57,11 @@ PASS: SR factor 5 -> 320x240
 PASS: SR factor 6 -> 384x288
 PASS: SR factor 0 -> 512x384
 PASS: RGB pyramid identity, invalid HDR, SR reconstruction and native fallback
-Java 0.204 s
-C++ JNI 0.143 s
+Java 0.158 s
+C++ JNI 0.101 s
 PASS: native C++ registration parity (-5819352739633246281)
-Java: 3 accepted, 0 native warps, 2.041 s alignment
-C++ JNI: 3 accepted, 96 native warps, 1.598 s alignment
+Java: 3 accepted, 0 native warps, 2.026 s alignment
+C++ JNI: 3 accepted, 96 native warps, 1.596 s alignment
 PASS: complete native warp parity (88a2aa25c51066aebb16f4ff3260b34dc677207a2e66b8a74aed2549e603f4c6)
-
-Non verificati: compilazione Android, orientamento intermittente e tap sul telefono, retry AF hardware, MediaStore multipart, prestazioni ARM.
+PASS: scene adaptation, focus metric, filter parity hash 778142793 (Java/C++ identical)
+PASS: portrait, HDR, YUV parity hash=-2128876876, weight=6.05902176272745 (Java/C++ identical)

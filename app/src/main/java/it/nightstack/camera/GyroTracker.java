@@ -6,7 +6,7 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 
-/** Approximate handset motion during Camera1 callback windows, not sensor exposure timestamps. */
+/** Handset motion and timestamped gyroscope history. */
 final class GyroTracker implements SensorEventListener {
     final GyroWindow history=new GyroWindow();
     private final SensorManager manager;private final Sensor gyro,gravity;private float roll=Float.NaN;private long last;private double integral;private int samples;private float speed;

@@ -16,7 +16,7 @@ final class CaptureSettings {
         lockFocus=p.getBoolean("focusLock",true);lockWhite=p.getBoolean("whiteLock",true);keepOriginal=p.getBoolean("original",true);
         gpuEnabled=p.getBoolean("gpu",false);benchmarkEnabled=p.getBoolean("benchmark",false);benchmarkLossless=p.getBoolean("benchmarkLossless",false);
         smartFrames=p.getBoolean("smartFrames",true);adaptiveHdr=p.getBoolean("adaptiveHdr",true);
-        engineMode=Math.max(0,Math.min(3,p.getInt("engineMode",0)));cacheMiB=Math.max(512,Math.min(8192,p.getInt("cacheMiB",1024)));
+        engineMode=0;cacheMiB=Math.max(512,Math.min(8192,p.getInt("cacheMiB",1024)));
         jpegQuality=Math.max(80,Math.min(99,p.getInt("jpegQuality",96)));
         cacheMode=CachePolicy.cacheMode(p.getInt("decodedCacheMode",p.getBoolean("decodedCache",false)?2:0));
     }

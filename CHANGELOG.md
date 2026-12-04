@@ -1,5 +1,28 @@
 # Changelog NightStack
 
+## 1.0.0-rc1 – Unified Computational Camera
+
+- Ritratto con matte classico guidato da contorni RGB, semi geometrici, raffinamento locale, apertura circolare normalizzata con peso di sfondo e composizione edge-aware. No profondità o modelli esterni.
+- Auto HDR selettivo, raffiche automatiche ridotte in luce buona e Ritratto, stima proxy SNR sull’anteprima per i profili non manuali compatibili. Controlli manuali preservati.
+- Limite Notte con movimento anche se è impostato 400 ms, verifica delle tre esposizioni HDR dopo scarti e retry AE se mancano livelli.
+- Ottimizzazioni esatte TextureDevelop / NoiseMap, mantenuto accumulo C++ e warp JNI. Replay test C identico a 0.23.
+- Diagnostica riducibile a Leggero in caso di budget, originale opzionale non blocca il JPEG, checksum verificati nel replay. Rimosso selettore modalità duplicato nel Laboratorio.
+- VersionCode 25, Camera2 esclusiva, applicationId e firma invariati. Suite desktop JVM/JNI riuscita. APK e collaudo dispositivo mancanti: release candidate, non stabile. Restano limitati il ritratto semantico, la fusione esposizioni miste Notte e la vettorizzazione/unificazione completa dei kernel.
+
+## 0.23.0 – Camera2 Unified / Portrait
+
+- Acquisizione Camera2 esclusiva, inventario dinamico dei sensori YUV, anteprima persistente con ripiego su anteprima/acquisizione Camera2 separate. Rimossi bootstrap, chiamate e pannelli Camera1. Zoom/crop, EV, orientamento, AF e diagnostica Camera2. Menu driver legacy rimossi; non sostituiti tutti i controlli manuali.
+- Auto, Notte, HDR e Ritratto in evidenza; Dettaglio (SR opzionale) e Anti-rumore in Altro. Risoluzione unica YUV. HDR manuale a tre esposizioni se supportato, sviluppo da esposizione automatica altrimenti; metadati verificati. Ripristino sessione e recupero raffica parziale coerente, altrimenti retry Camera2.
+- Ritratto sperimentale: sfocatura graduata su maschera geometrica guidata dal rilevatore volti Android, dal tocco o dal centro. Intensità 0–100; niente modello semantico, profondità o bokeh ottico. Replay usa parametri della maschera esportati nel report.
+- Accumulo YUV in C++17 con fallback Java e riuso buffer; primo uso NEON per azzeramento scratch ARM64, non kernel completamente vettorizzato. Warp ancora separato. Report prestazionali e checksum SHA-256 per i file nelle parti benchmark. Replay 8 YUV 12 MP: risultato Java/C++ identico; tempi singoli desktop 60,03/52,61 s. Test sintetici per tutte le modalità.
+- VersionCode 24, applicationId e firma invariati. Zero librerie runtime esterne. APK Android non compilato in questo ambiente; migrazione Camera2, HDR, Ritratto, lifecycle e NEON da collaudare sul telefono. Nessun nuovo algoritmo semantico, fusione esposizioni miste Notte, porting filtro direzionale o unificazione warp/accumulo.
+
+## 0.22.0 – Computational Intelligence
+
+- Curva Notte adattiva alla neutralità cromatica, headroom RGB e mediana oltre all'esposizione; conservata compressione gamut 0.21. Denoise finale e nitidezza adattivi, zero nitidezza rispettato.
+- Fallback AF computazionale con campionamento Y, confronto a parità di esposizione, verifica metadati, selezione prudente della distanza, diagnostica `focusProbes`; solo Notte stabile e controllo manuale dichiarato. Nessun cambiamento alla geometria anteprima.
+- Filtro pre-tone in C++17 con NEON ARM64 nella conversione frazionaria e due bande per tessere grandi; fallback Java. Replay C 12 MP identico alla 0.21. Test sintetici scena/fuoco/parità; prova sviluppo ventilatore da PNG neutro, non raffica integrale. APK e comportamento lente sul dispositivo non collaudati. VersionCode 23.
+
 ## 0.21.0 – Night Color Engine
 
 - Tone mapping Notte adattato alla lunga esposizione, compressione cromatica progressiva e griglia bilaterale globale; ICC sRGB nel JPEG streaming e EXIF ColorSpace normalizzato.

@@ -38,4 +38,11 @@ public final class NativeRegistration {
         if(!AVAILABLE)return false;
         try{return refine(a,b,w,h,left,top,gx,gy,nx,ny,dx,dy,confidence);}catch(LinkageError|OutOfMemoryError ignored){return false;}
     }
+    private static native boolean nightFilterTile(float[] r,float[] g,float[] b,int w,int h,float[] sigma,int nx,int ny,double amount,double a,double b0,double weight);
+    static boolean nightFilter(float[] r,float[] g,float[] b,int w,int h,NoiseMap map,double amount,double[] model,double weight){
+        if(!AVAILABLE||Boolean.getBoolean("nightstack.javaNight"))return false;
+        try{return nightFilterTile(r,g,b,w,h,map.grid(),map.columns(),map.rows(),amount,model[0],model[1],weight);}catch(LinkageError|OutOfMemoryError ignored){return false;}
+    }
+    private static native boolean yuvAccumulate(int[] ref,int[] p,byte[] conf,int w,int h,double reliability,double[] threshold,float[] su,float[] sv,float[] ys,float[] yw,float[] ysq,float[] us,float[] vs,float[] cw,float[] weights);
+    static boolean accumulateYuv(int[] ref,int[] p,byte[] conf,int w,int h,double reliability,double[] threshold,float[] su,float[] sv,float[] ys,float[] yw,float[] ysq,float[] us,float[] vs,float[] cw,float[] weights){if(!AVAILABLE||Boolean.getBoolean("nightstack.javaYuv"))return false;try{return yuvAccumulate(ref,p,conf,w,h,reliability,threshold,su,sv,ys,yw,ysq,us,vs,cw,weights);}catch(LinkageError|OutOfMemoryError e){return false;}}
 }

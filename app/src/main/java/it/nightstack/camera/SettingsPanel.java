@@ -5,7 +5,6 @@ import android.content.SharedPreferences;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
-import java.util.function.Consumer;
 import static it.nightstack.camera.CameraUi.*;
 
 /** Progressive disclosure: photographic preferences first, technical overrides in Laboratory. */
@@ -14,16 +13,14 @@ final class SettingsPanel {
     private final Activity activity;
     private final SharedPreferences prefs;
     private final CaptureSettings config;
-    private final Fusion.Mode mode;
     private final boolean superAllowed;
     private final String budget;
     private final Runnable onSaved, diagnostics, info;
-    private final Consumer<Fusion.Mode> onMode;
 
-    SettingsPanel(Activity activity,Fusion.Options options,boolean superAllowed,Fusion.Mode mode,String budget,Runnable onSaved,Runnable diagnostics,Runnable info,Consumer<Fusion.Mode> onMode){
+    SettingsPanel(Activity activity,boolean superAllowed,String budget,Runnable onSaved,Runnable diagnostics,Runnable info){
         this.activity=activity;this.ui=new CameraUi(activity);this.prefs=activity.getPreferences(0);
-        this.config=CaptureSettings.read(prefs,superAllowed);this.superAllowed=superAllowed;this.mode=mode;this.budget=budget;
-        this.onSaved=onSaved;this.diagnostics=diagnostics;this.info=info;this.onMode=onMode;
+        this.config=CaptureSettings.read(prefs,superAllowed);this.superAllowed=superAllowed;this.budget=budget;
+        this.onSaved=onSaved;this.diagnostics=diagnostics;this.info=info;
     }
     private int dp(float v){return ui.dp(v);}
     private LinearLayout panel(){LinearLayout group=new LinearLayout(activity);group.setOrientation(LinearLayout.VERTICAL);group.setPadding(0,dp(12),0,dp(8));return group;}
@@ -47,29 +44,29 @@ final class SettingsPanel {
         navigation.addView(button("Informazioni fotocamera",info));
         Fusion.Options o=config.options;
         Spinner look=choice(photo,"Resa fotografica",CaptureSettings.LOOK_NAMES,config.lookProfile);
-        label(photo,"I profili adattano nitidezza e rumore alla scena in Auto. Manuale usa i valori del Laboratorio. Dettaglio e Anti-rumore mantengono i parametri manuali.",false);
+        label(photo,"I profili adattano nitidezza e rumore in Auto, Notte, HDR e Ritratto. Manuale, Dettaglio e Anti-rumore conservano i valori del Laboratorio.",false);
+        SeekBar portrait=slider(photo,"Sfocatura Ritratto",prefs.getInt("portraitStrength",55));
+        label(photo,"Ritratto: sfocatura circolare con maschera guidata dai contorni, dal volto o dal tocco. Non è una mappa di profondità.",false);
         Switch original=toggle(photo,"Conserva originale per il confronto",config.keepOriginal);
         Switch grid=toggle(interfaccia,"Griglia",prefs.getBoolean("grid",false)),hist=toggle(interfaccia,"Istogramma",prefs.getBoolean("histogram",false)),zebra=toggle(interfaccia,"Zebra",prefs.getBoolean("zebra",false)),peaking=toggle(interfaccia,"Focus peaking",prefs.getBoolean("peaking",false)),level=toggle(interfaccia,"Livella elettronica",prefs.getBoolean("level",false));
         int[] qualities={90,94,96,98,99};Spinner quality=choice(performance,"Qualità JPEG",new String[]{"90 · compatta","94 · alta","96 · consigliata","98 · molto alta","99 · massima"},index(qualities,config.jpegQuality,2));
         int[] limits={512,1024,2048,4096,8192};Spinner cap=choice(performance,"Limite spazio temporaneo",new String[]{"512 MiB","1 GiB","2 GiB","4 GiB","8 GiB"},index(limits,config.cacheMiB,1));
-        label(performance,"Il motore automatico sceglie RAM o cache e la dimensione delle tessere. I file temporanei vengono eliminati a fine sessione.",false);
-        Switch camera2=toggle(lab,"Camera2 YUV · acquisizione preferenziale",prefs.getBoolean("camera2Enabled",true));
-        Switch nativePreview=toggle(lab,"Anteprima Camera2 persistente · sperimentale",prefs.getBoolean("camera2NativePreview",false));
+        label(performance,"Il motore usa tessere su cache e adatta la dimensione alla memoria. I file temporanei vengono eliminati a fine sessione.",false);
+        label(lab,"Camera2 YUV · unica API di acquisizione",true);
+        
         Switch mixedAnchors=toggle(lab,"Ancore brevi Notte · benchmark Completo",prefs.getBoolean("camera2MixedAnchors",false));
         int[] frameCaps={12,16,24};Spinner frameCap=choice(lab,"Massimo automatico Notte YUV",new String[]{"12 fotogrammi","16 fotogrammi","24 fotogrammi"},index(frameCaps,prefs.getInt("camera2MaxFrames",12),0));
         Switch nativeYuv=toggle(lab,"Fusione diretta YUV Notte",prefs.getBoolean("nativeYuvFusion",false));
         Switch spatial=toggle(lab,"Sviluppo YUV direzionale · sperimentale",prefs.getBoolean("adaptiveSpatialFusion",false));spatial.setEnabled(nativeYuv.isChecked());nativeYuv.setOnCheckedChangeListener((v,on)->spatial.setEnabled(on));
         int[] ceilings={0,60,100,200,400};Spinner ceiling=choice(lab,"Limite esposizione Camera2 Notte",new String[]{"Automatico · stabilità","60 ms","100 ms","200 ms","400 ms · solo supporto stabile"},index(ceilings,prefs.getInt("camera2CeilingMs",0),0));
-        label(lab,"Camera2 usa la fotocamera principale a zoom 1×, scena Auto, modalità Auto/Notte/Anti-rumore e cache. Anteprima Camera2 opzionale; zoom e Pro ritornano a Camera1. Raffica estesa solo in Auto frame, buio e stabilità, con fusione YUV. Ancore brevi esportate ma non fuse; fallback automatico. Un limite manuale alto può causare mosso.",false);
-        Spinner advancedMode=choice(lab,"Modalità fotografica",new String[]{"Mantieni quella corrente","Dettaglio","Anti-rumore","Auto","Notte","HDR"},0);
-        Fusion.Mode[] choices={mode,Fusion.Mode.DETAIL,Fusion.Mode.DENOISE,Fusion.Mode.NATURAL,Fusion.Mode.NIGHT,Fusion.Mode.HDR};
+        label(lab,"Anteprima persistente quando compatibile, sessione separata altrimenti. Ancore brevi solo diagnostiche. Il limite automatico scende a 100 ms quando il telefono non è stabile.",false);
         Switch sr=toggle(lab,"Super-risoluzione · solo Dettaglio",prefs.getBoolean("super",false));sr.setEnabled(superAllowed);
         int[] scales={8,6,5,0};Spinner scale=choice(lab,"Fattore SR",new String[]{"2×","1,5×","1,25×","Automatica"},index(scales,o.srScaleQuarter,0));scale.setEnabled(superAllowed&&sr.isChecked());sr.setOnCheckedChangeListener((v,on)->scale.setEnabled(superAllowed&&on));
         label(lab,"Impostazioni manuali · Auto, Notte e HDR usano la resa scelta; per i valori esatti seleziona Manuale. Il filtro Notte usa il valore scelto come intensità complessiva; Dettaglio e HDR non lo applicano.",false);
         SeekBar sharp=slider(lab,"Nitidezza",o.sharp),noise=slider(lab,"Anti-rumore",o.noise),hdr=slider(lab,"Intensità HDR",o.hdr),ghost=slider(lab,"Correzione movimento",o.ghost);
         Switch af=toggle(lab,"Blocca fuoco durante la raffica",config.lockFocus),awb=toggle(lab,"Blocca bilanciamento del bianco",config.lockWhite),best=toggle(lab,"Seleziona riferimento e scarta mossi",o.best),rotation=toggle(lab,"Compensa rotazioni",o.rotation);
         Switch hdrAdaptive=toggle(lab,"HDR adattivo",config.adaptiveHdr),nightAdaptive=toggle(lab,"Schiarimento Notte extra · sperimentale",o.adaptiveNight);
-        Spinner engine=choice(lab,"Override motore",CaptureSettings.ENGINE_NAMES,config.engineMode),rawCache=choice(lab,"Override cache raster",new String[]{"Automatica","JPEG regionale","Raster"},config.cacheMode);
+        label(performance,"Motore regionale su cache · automatico",false);
         Switch gpu=toggle(lab,"GPU sperimentale",config.gpuEnabled),bands=toggle(lab,"Fusione multifrequenza sperimentale",o.multiBand);
         Spinner nvRange=choice(lab,"Conversione NV21",new String[]{"Automatica","Full range 0–255","Limited range 16–235"},prefs.getInt("nvRangeMode",0));
         label(lab,"Diagnostica",true);
@@ -77,10 +74,10 @@ final class SettingsPanel {
         Switch benchmark=toggle(lab,"Esporta benchmark (ZIP)",config.benchmarkEnabled),lossless=toggle(lab,"Fasi benchmark PNG",config.benchmarkLossless);lossless.setEnabled(benchmark.isChecked());benchmark.setOnCheckedChangeListener((v,on)->lossless.setEnabled(on));
         label(lab,"Benchmark più lento e ingombrante. Verifica i metadati dei file prima di condividere lo ZIP.",false);
         lab.addView(button("Analisi ultimo scatto",diagnostics));label(lab,budget,false);
-        screen.footer.addView(button("Ripristina",()->{look.setSelection(1);original.setChecked(true);grid.setChecked(false);hist.setChecked(false);zebra.setChecked(false);peaking.setChecked(false);level.setChecked(false);quality.setSelection(2);cap.setSelection(1);advancedMode.setSelection(0);camera2.setChecked(true);nativePreview.setChecked(false);mixedAnchors.setChecked(false);frameCap.setSelection(0);nativeYuv.setChecked(false);spatial.setChecked(false);ceiling.setSelection(0);sr.setChecked(false);scale.setSelection(0);sharp.setProgress(35);noise.setProgress(50);hdr.setProgress(65);ghost.setProgress(70);af.setChecked(true);awb.setChecked(true);best.setChecked(true);rotation.setChecked(true);hdrAdaptive.setChecked(true);nightAdaptive.setChecked(false);engine.setSelection(0);rawCache.setSelection(0);gpu.setChecked(false);bands.setChecked(false);nvRange.setSelection(0);benchmark.setChecked(false);benchmarkLevel.setSelection(1);lossless.setChecked(false);}),new LinearLayout.LayoutParams(0,dp(56),1));
+        screen.footer.addView(button("Ripristina",()->{look.setSelection(1);original.setChecked(true);grid.setChecked(false);hist.setChecked(false);zebra.setChecked(false);peaking.setChecked(false);level.setChecked(false);quality.setSelection(2);cap.setSelection(1);portrait.setProgress(55);mixedAnchors.setChecked(false);frameCap.setSelection(0);nativeYuv.setChecked(false);spatial.setChecked(false);ceiling.setSelection(0);sr.setChecked(false);scale.setSelection(0);sharp.setProgress(35);noise.setProgress(50);hdr.setProgress(65);ghost.setProgress(70);af.setChecked(true);awb.setChecked(true);best.setChecked(true);rotation.setChecked(true);hdrAdaptive.setChecked(true);nightAdaptive.setChecked(false);gpu.setChecked(false);bands.setChecked(false);nvRange.setSelection(0);benchmark.setChecked(false);benchmarkLevel.setSelection(1);lossless.setChecked(false);}),new LinearLayout.LayoutParams(0,dp(56),1));
         screen.footer.addView(button("Salva",()->{
-            prefs.edit().putBoolean("camera2Enabled",camera2.isChecked()).putBoolean("camera2NativePreview",nativePreview.isChecked()).putBoolean("camera2MixedAnchors",mixedAnchors.isChecked()).putInt("camera2MaxFrames",frameCaps[frameCap.getSelectedItemPosition()]).putBoolean("nativeYuvFusion",nativeYuv.isChecked()).putBoolean("adaptiveSpatialFusion",nativeYuv.isChecked()&&spatial.isChecked()).putInt("camera2CeilingMs",ceilings[ceiling.getSelectedItemPosition()]).putInt("lookProfile",look.getSelectedItemPosition()).putBoolean("original",original.isChecked()).putBoolean("grid",grid.isChecked()).putBoolean("histogram",hist.isChecked()).putBoolean("zebra",zebra.isChecked()).putBoolean("peaking",peaking.isChecked()).putBoolean("level",level.isChecked()).putInt("jpegQuality",qualities[quality.getSelectedItemPosition()]).putInt("cacheMiB",limits[cap.getSelectedItemPosition()]).putBoolean("super",sr.isChecked()).putInt("srScaleQuarter",scales[scale.getSelectedItemPosition()]).putInt("sharp",sharp.getProgress()).putInt("noise",noise.getProgress()).putInt("hdr",hdr.getProgress()).putInt("ghost",ghost.getProgress()).putBoolean("focusLock",af.isChecked()).putBoolean("whiteLock",awb.isChecked()).putBoolean("best",best.isChecked()).putBoolean("rotation",rotation.isChecked()).putBoolean("adaptiveHdr",hdrAdaptive.isChecked()).putBoolean("adaptiveNight",nightAdaptive.isChecked()).putInt("engineMode",engine.getSelectedItemPosition()).putInt("decodedCacheMode",rawCache.getSelectedItemPosition()).putBoolean("gpu",gpu.isChecked()).putBoolean("multiBand",bands.isChecked()).putInt("nvRangeMode",nvRange.getSelectedItemPosition()).putInt("benchmarkLevel",benchmarkLevel.getSelectedItemPosition()).putBoolean("benchmark",benchmark.isChecked()).putBoolean("benchmarkLossless",lossless.isChecked()).apply();
-            screen.dismiss();onSaved.run();int selected=advancedMode.getSelectedItemPosition();if(selected!=0)onMode.accept(choices[selected]);
+            prefs.edit().remove("camera2Enabled").remove("camera2NativePreview").putInt("portraitStrength",portrait.getProgress()).putBoolean("camera2MixedAnchors",mixedAnchors.isChecked()).putInt("camera2MaxFrames",frameCaps[frameCap.getSelectedItemPosition()]).putBoolean("nativeYuvFusion",nativeYuv.isChecked()).putBoolean("adaptiveSpatialFusion",nativeYuv.isChecked()&&spatial.isChecked()).putInt("camera2CeilingMs",ceilings[ceiling.getSelectedItemPosition()]).putInt("lookProfile",look.getSelectedItemPosition()).putBoolean("original",original.isChecked()).putBoolean("grid",grid.isChecked()).putBoolean("histogram",hist.isChecked()).putBoolean("zebra",zebra.isChecked()).putBoolean("peaking",peaking.isChecked()).putBoolean("level",level.isChecked()).putInt("jpegQuality",qualities[quality.getSelectedItemPosition()]).putInt("cacheMiB",limits[cap.getSelectedItemPosition()]).putBoolean("super",sr.isChecked()).putInt("srScaleQuarter",scales[scale.getSelectedItemPosition()]).putInt("sharp",sharp.getProgress()).putInt("noise",noise.getProgress()).putInt("hdr",hdr.getProgress()).putInt("ghost",ghost.getProgress()).putBoolean("focusLock",af.isChecked()).putBoolean("whiteLock",awb.isChecked()).putBoolean("best",best.isChecked()).putBoolean("rotation",rotation.isChecked()).putBoolean("adaptiveHdr",hdrAdaptive.isChecked()).putBoolean("adaptiveNight",nightAdaptive.isChecked()).remove("engineMode").remove("decodedCacheMode").putBoolean("gpu",gpu.isChecked()).putBoolean("multiBand",bands.isChecked()).putInt("nvRangeMode",nvRange.getSelectedItemPosition()).putInt("benchmarkLevel",benchmarkLevel.getSelectedItemPosition()).putBoolean("benchmark",benchmark.isChecked()).putBoolean("benchmarkLossless",lossless.isChecked()).apply();
+            screen.dismiss();onSaved.run();
         }),new LinearLayout.LayoutParams(0,dp(56),1));screen.show();
     }
 }

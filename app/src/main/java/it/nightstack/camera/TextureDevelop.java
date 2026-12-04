@@ -9,17 +9,18 @@ public final class TextureDevelop {
     private static int rgb(double y,double cr,double cb){int r=clamp((int)Math.round(y+cr),0,255),b=clamp((int)Math.round(y+cb),0,255);int g=clamp((int)Math.round((256*y-77*r-29*b)/150),0,255);return 0xff000000|r<<16|g<<8|b;}
     private static int l(int p){return NoiseMap.luma(p);}
     private static final class Window {
-        final int[][] rows;final int w,h;final int[] a;int y;
-        Window(int[] a,int w,int h){this.a=a;this.w=w;this.h=h;rows=new int[9][w];for(int k=-4;k<=4;k++)System.arraycopy(a,clamp(k,0,h-1)*w,rows[k+4],0,w);}
+        final int[][] rows,lumas;final int w,h;final int[] a;int y;
+        Window(int[] a,int w,int h){this.a=a;this.w=w;this.h=h;rows=new int[9][w];lumas=new int[9][w];for(int k=-4;k<=4;k++){System.arraycopy(a,clamp(k,0,h-1)*w,rows[k+4],0,w);for(int x=0;x<w;x++)lumas[k+4][x]=l(rows[k+4][x]);}}
         int p(int x,int dx,int dy){return rows[dy+4][clamp(x+dx,0,w-1)];}
-        void next(){if(++y>=h)return;int[] first=rows[0];System.arraycopy(rows,1,rows,0,8);rows[8]=first;System.arraycopy(a,Math.min(h-1,y+4)*w,first,0,w);}
+        int luminance(int x,int dx,int dy){return lumas[dy+4][clamp(x+dx,0,w-1)];}
+        void next(){if(++y>=h)return;int[] first=rows[0],lum=lumas[0];System.arraycopy(rows,1,rows,0,8);System.arraycopy(lumas,1,lumas,0,8);rows[8]=first;lumas[8]=lum;System.arraycopy(a,Math.min(h-1,y+4)*w,first,0,w);for(int x=0;x<w;x++)lum[x]=l(first[x]);}
     }
-    private static double mean(Window v,int x,int radius){return (4*l(v.p(x,0,0))+2*(l(v.p(x,-radius,0))+l(v.p(x,radius,0))+l(v.p(x,0,-radius))+l(v.p(x,0,radius)))+l(v.p(x,-radius,-radius))+l(v.p(x,-radius,radius))+l(v.p(x,radius,-radius))+l(v.p(x,radius,radius)))/16.0;}
+    private static double mean(Window v,int x,int radius){return (4*v.luminance(x,0,0)+2*(v.luminance(x,-radius,0)+v.luminance(x,radius,0)+v.luminance(x,0,-radius)+v.luminance(x,0,radius))+v.luminance(x,-radius,-radius)+v.luminance(x,-radius,radius)+v.luminance(x,radius,-radius)+v.luminance(x,radius,radius))/16.0;}
     public static void denoise(int[] a,int w,int h,int strength,Runnable check){
         if(strength<=0||w<9||h<9)return;NoiseMap noise=new NoiseMap(a,w,h);Window v=new Window(a,w,h);double amount=strength/100.0;
         for(int y=0;y<h;y++,v.next()){check.run();for(int x=0;x<w;x++){
             int p=v.p(x,0,0),l=l(p);double m1=mean(v,x,1),m2=mean(v,x,2),m4=mean(v,x,4),sigma=noise.at(x,y),nv=sigma*sigma;
-            double sum=0,sq=0,cr=0,cb=0,cw=0;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){int q=v.p(x,i,j),z=l(q);sum+=z;sq+=z*z;double d=(z-l)/Math.max(5,3*sigma);double k=1.0/(1+i*i+j*j)/(1+d*d);cw+=k;cr+=k*(((q>>16)&255)-z);cb+=k*((q&255)-z);}
+            double sum=0,sq=0,cr=0,cb=0,cw=0;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){int q=v.p(x,i,j),z=v.luminance(x,i,j);sum+=z;sq+=z*z;double d=(z-l)/Math.max(5,3*sigma);double k=1.0/(1+i*i+j*j)/(1+d*d);cw+=k;cr+=k*(((q>>16)&255)-z);cb+=k*((q&255)-z);}
             double variance=Math.max(0,sq/25-sum*sum/625),signal=Math.max(0,variance-nv);double retain=signal/(signal+nv+1);double edge=unit(Math.abs(m1-m4)/(3*sigma+4));double protect=Math.max(retain,edge*.85);
             double k1=1-amount*(1-protect)*.94,k2=1-amount*(1-protect)*.65,k4=1-amount*(1-protect)*.32;
             double yy=m4+k4*(m2-m4)+k2*(m1-m2)+k1*(l-m1);
@@ -32,7 +33,7 @@ public final class TextureDevelop {
         for(int y=0;y<h;y++,v.next()){check.run();for(int x=0;x<w;x++){
             int p=v.p(x,0,0),l=l(p);double m1=mean(v,x,1),m4=mean(v,x,4),s=noise.at(x,y);double fine=l-m1,coarse=m1-m4;
             double d=amount*(1.15*soft(fine,Math.max(1,s*1.25))+.65*soft(coarse,Math.max(1,s*.65)));
-            int lo=l,hi=l;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int z=l(v.p(x,i,j));lo=Math.min(lo,z);hi=Math.max(hi,z);}
+            int lo=l,hi=l;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int z=v.luminance(x,i,j);lo=Math.min(lo,z);hi=Math.max(hi,z);}
             double yy=Math.max(Math.max(0,lo-2),Math.min(Math.min(255,hi+2),l+Math.max(-14,Math.min(14,d))));a[y*w+x]=rgb(yy,((p>>16)&255)-l,(p&255)-l);
         }}
     }

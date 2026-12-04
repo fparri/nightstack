@@ -5,10 +5,11 @@ public final class SmartCapturePolicy {
     private SmartCapturePolicy() {}
 
     public static final class Scene {
-        public final double mean, shadows, highlights;
+        public final double mean, shadows, highlights, snrProxy;
         public final boolean valid;
-        private Scene(double mean, double shadows, double highlights, boolean valid) {
-            this.mean=mean; this.shadows=shadows; this.highlights=highlights; this.valid=valid;
+        private Scene(double mean, double shadows, double highlights, boolean valid) {this(mean,shadows,highlights,valid,Double.NaN);}
+        private Scene(double mean,double shadows,double highlights,boolean valid,double snrProxy){
+            this.mean=mean; this.shadows=shadows; this.highlights=highlights; this.valid=valid;this.snrProxy=snrProxy;
         }
     }
 
@@ -25,6 +26,23 @@ public final class SmartCapturePolicy {
                 bright/(double)pixels.length,nonzero>pixels.length/20);
     }
 
+    /** Preview proxy, not sensor SNR: spatially robust MAD at preview resolution. */
+    public static Scene analyze(int[] pixels,int w,int h){
+        Scene s=analyze(pixels);
+        if(!s.valid||w<16||h<16||(long)w*h!=pixels.length)return s;
+        NoiseMap map=new NoiseMap(pixels,w,h);float[] values=map.grid().clone();
+        java.util.Arrays.sort(values);double sigma=values[values.length/2];
+        return new Scene(s.mean,s.shadows,s.highlights,true,s.mean/Math.max(.7,sigma));
+    }
+    /** Auto uses a small burst in good light, portrait is capped to reduce motion.
+     * Explicit counts remain untouched. HDR needs all three bracket levels. */
+    public static int plannedFrames(Scene scene,int maximum,Fusion.Mode requested,Fusion.Mode effective,boolean sr,boolean stable,boolean automatic){
+        if(!automatic)return maximum;
+        if(requested==Fusion.Mode.PORTRAIT)return Math.min(maximum,scene.valid&&scene.mean>=100?3:4);
+        if(effective==Fusion.Mode.HDR)return Math.min(maximum,scene.valid&&scene.shadows>.35?9:6);
+        if(requested==Fusion.Mode.NATURAL&&effective==Fusion.Mode.DENOISE&&scene.valid&&scene.mean>=125&&scene.shadows<.15)return Math.min(maximum,stable?3:4);
+        return frames(scene,maximum,effective,sr,stable);
+    }
     /** The chosen frame count is an upper limit only when adaptive capture is enabled. */
     public static int frames(Scene scene,int maximum,Fusion.Mode mode,boolean sr,boolean stable) {
         if(!scene.valid||mode==Fusion.Mode.HDR||sr||!stable)return maximum;

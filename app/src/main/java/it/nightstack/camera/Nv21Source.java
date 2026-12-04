@@ -1,7 +1,7 @@
 package it.nightstack.camera;
 import java.io.*;
 import java.nio.file.Files;
-/** Camera1 NV21 direct input. BT.601 selectable-range YUV to RGB, without JPEG in fusion. */
+/** NV21 direct input from repacked Camera2 planes. BT.601 selectable-range YUV to RGB, without JPEG in fusion. */
 public final class Nv21Source implements DiskFusion.Source {
     public enum Range { FULL, LIMITED }
     private final Range range; private double reliability=1;

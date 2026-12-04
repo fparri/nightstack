@@ -7,7 +7,7 @@ final class YuvFusion {
     private final int w,h,cw,ch; private final int[] ref;
     private final float[] ySum,yWeight,yWeightSq,uSum,vSum,cWeight;
     private final NoiseMap noise; private final float[] sigmaU,sigmaV; private final int nx,ny;
-    private final int ghost;private final double[] threshold;
+    private final int ghost;private final double[] threshold;private final float[] weights;
     YuvFusion(int[] base,int w,int h,int ghost){this(base,w,h,ghost,false);}
     YuvFusion(int[] base,int w,int h,int ghost,boolean adaptive){
         if(base.length!=w*h||(w&1)!=0||(h&1)!=0)throw new IllegalArgumentException("even YUV tile");
@@ -16,7 +16,7 @@ final class YuvFusion {
         noise=new NoiseMap(gray(base),w,h);nx=(cw+15)/16;ny=(ch+15)/16;sigmaU=new float[nx*ny];sigmaV=new float[nx*ny];
         int[] u=new int[cw*ch],v=new int[cw*ch];for(int j=0;j<h;j++)for(int i=0;i<w;i++){int k=j*w+i;ySum[k]=base[k]>>16&255;yWeight[k]=1;if(yWeightSq!=null)yWeightSq[k]=1;}
         for(int j=0;j<ch;j++)for(int i=0;i<cw;i++){int k=j*cw+i,p=base[2*j*w+2*i];u[k]=p>>8&255;v[k]=p&255;uSum[k]=u[k];vSum[k]=v[k];cWeight[k]=1;}
-        mad(u,sigmaU);mad(v,sigmaV);threshold=new double[w*h];for(int j=0;j<h;j++)for(int i=0;i<w;i++)threshold[j*w+i]=Math.max(3,2.1*noise.at(i,j)+2)*(1.3-.006*ghost);
+        mad(u,sigmaU);mad(v,sigmaV);weights=new float[w*h];threshold=new double[w*h];for(int j=0;j<h;j++)for(int i=0;i<w;i++)threshold[j*w+i]=Math.max(3,2.1*noise.at(i,j)+2)*(1.3-.006*ghost);
     }
     static int[] gray(int[] packed){int[] a=new int[packed.length];for(int i=0;i<a.length;i++)a[i]=(packed[i]>>16&255)*0x010101;return a;}
     private void mad(int[] p,float[] out){int[] a=new int[511],b=new int[511];for(int j=0;j<ny;j++)for(int i=0;i<nx;i++){java.util.Arrays.fill(a,0);java.util.Arrays.fill(b,0);int n=0;for(int y=Math.max(1,j*16);y<Math.min(ch-1,(j+1)*16);y++)for(int x=Math.max(1,i*16);x<Math.min(cw-1,(i+1)*16);x++){int k=y*cw+x;a[Math.abs(p[k-1]+p[k+1]-2*p[k])]++;b[Math.abs(p[k-cw]+p[k+cw]-2*p[k])]++;n++;}out[j*nx+i]=(float)Math.max(1,Math.min(28,Math.min(median(a,n),median(b,n))/1.652));}}
@@ -27,7 +27,7 @@ final class YuvFusion {
     void add(int[] p,byte[] conf,double reliability,Runnable check){
         // Residual in a 3-sample directional stencil; use the weaker reference
         // gradient as the tangent. An individual residual guard prevents bleed.
-        float[] weights=new float[w*h];
+        check.run();if(NativeRegistration.accumulateYuv(ref,p,conf,w,h,reliability,threshold,sigmaU,sigmaV,ySum,yWeight,yWeightSq,uSum,vSum,cWeight,weights)){check.run();return;}java.util.Arrays.fill(weights,0);
         for(int j=0;j<h;j++){check.run();for(int i=0;i<w;i++){int k=j*w+i;if(p[k]<0)continue;int l=j*w+clip(i-1,w),r=j*w+clip(i+1,w),t=clip(j-1,h)*w+i,b=clip(j+1,h)*w+i;int z=p[k]>>16&255,refY=y(k);double d=z-refY;
             int a=Math.abs(y(l)-y(r))<=Math.abs(y(t)-y(b))?l:t, c=a==l?r:b;
             double sum=d;int n=1;if(p[a]>=0){sum+=(p[a]>>16&255)-y(a);n++;}if(p[c]>=0){sum+=(p[c]>>16&255)-y(c);n++;}
@@ -51,13 +51,13 @@ final class YuvFusion {
         float[] filteredY=null,filteredU=null,filteredV=null;
         if(opt.adaptiveSpatial&&opt.noise>0&&yWeightSq!=null){filteredY=new float[w*h];filteredU=new float[cw*ch];filteredV=new float[cw*ch];for(int k=0;k<filteredY.length;k++)filteredY[k]=ySum[k]/yWeight[k];for(int k=0;k<filteredU.length;k++){filteredU[k]=uSum[k]/cWeight[k];filteredV[k]=vSum[k]/cWeight[k];}AdaptiveYuvDevelop.filter(filteredY,filteredU,filteredV,yWeight,yWeightSq,cWeight,noise,sigmaU,sigmaV,nx,w,h,opt.noise,check);}
         for(int j=0;j<h;j++){check.run();for(int i=0;i<w;i++){int k=j*w+i,c=j/2*cw+i/2;double z=filteredY==null?ySum[k]/yWeight[k]:filteredY[k],u=(filteredU==null?chroma(uSum,i,j):filteredU[c])-128,v=(filteredV==null?chroma(vSum,i,j):filteredV[c])-128;if(range==Nv21Source.Range.LIMITED){z=Math.max(0,z-16)*255/219;u*=255/224.;v*=255/224.;}r[k]=clamp(z+1.402*v);g[k]=clamp(z-.344136*u-.714136*v);b[k]=clamp(z+1.772*u);out[k]=rgb(r[k],g[k],b[k]);}}
-        int[] curve=NightDevelop.curve(median,p95,opt.nightIso,opt.nightExposure,opt.adaptiveNight);if(grid==null)grid=new NightDevelop.SceneGrid(out,w,h,median,p95).region(0,0,w,h);
+        if(grid==null)grid=new NightDevelop.SceneGrid(out,w,h,median,p95).region(0,0,w,h);int[] curve=NightDevelop.sceneCurve(median,p95,opt.nightIso,opt.nightExposure,opt.adaptiveNight,grid.grid);int finalNoise=NightDevelop.sceneNoise(opt.noise,grid,opt.nightExposure),finalSharp=NightDevelop.sceneSharp(opt.sharp,grid,opt.nightExposure);
         if(stages!=null){
             // Stage 0 must remain neutral temporal fusion, even when spatial prefilter is enabled.
             if(filteredY!=null){int[] neutral=new int[out.length];for(int j=0;j<h;j++){check.run();for(int i=0;i<w;i++){int k=j*w+i;double z=ySum[k]/yWeight[k],u=chroma(uSum,i,j)-128,v=chroma(vSum,i,j)-128;if(range==Nv21Source.Range.LIMITED){z=Math.max(0,z-16)*255/219;u*=255/224.;v*=255/224.;}neutral[k]=rgb(clamp(z+1.402*v),clamp(z-.344136*u-.714136*v),clamp(z+1.772*u));}}stages.stage(0,neutral,w,h);}else stages.stage(0,out,w,h);
             int[] preview=out.clone();NightDevelop.tone(preview,w,h,curve,tint,grid,check);stages.stage(1,preview,w,h);}
         NightDevelop.preciseTone(out,r,g,b,w,h,curve,tint,opt.noise,new double[]{0,0},meanWeight(0,0,w,h),grid,check);
-        if(opt.noise>0)TextureDevelop.denoise(out,w,h,opt.noise*2/3,check);NightDevelop.luma(out,w,h,opt.noise,median,check);
-        if(stages!=null)stages.stage(2,out,w,h);NightDevelop.contrast(out,w,h,opt.sharp,check);int sharp=median<30?opt.sharp*2/3:opt.sharp;if(sharp>0)TextureDevelop.sharpen(out,w,h,sharp,check);NightDevelop.finalGamut(out,w,check);return out;
+        if(opt.noise>0)TextureDevelop.denoise(out,w,h,finalNoise*2/3,check);NightDevelop.luma(out,w,h,finalNoise,median,check);
+        if(stages!=null)stages.stage(2,out,w,h);NightDevelop.contrast(out,w,h,finalSharp,check);int sharp=median<30?finalSharp*2/3:finalSharp;if(sharp>0)TextureDevelop.sharpen(out,w,h,sharp,check);NightDevelop.finalGamut(out,w,check);return out;
     }
 }
