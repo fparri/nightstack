@@ -1,4 +1,4 @@
-# Collaudo UI / Camera2 — 1.0.0-rc2
+# Collaudo UI / Camera2 — 1.0.0-rc3
 
 - Prima apertura con permessi, anteprima orientata correttamente, rotazione, sospensione e ritorno, scatti consecutivi, annullamento.
 - Auto / Notte / HDR / Ritratto dalla barra; Altro → Dettaglio / Anti-rumore. Apertura impostazioni e salvataggio preferenze. Icone, aree touch, lettura stato e progressi.

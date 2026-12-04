@@ -22,6 +22,12 @@ public final class Camera2Policy {
     }
     /** Bracket uses measured AE baseline; avoid excessive shutter in moving scenes. */
     public static Plan[] hdr(long ns,int iso,long minNs,long maxNs,int minIso,int maxIso,boolean stable,double dark,double light){if(ns<=0||iso<=0||minNs<=0||maxNs<minNs||minIso<=0||maxIso<minIso)return null;long cap=Math.max(minNs,Math.min(maxNs,stable?400_000_000L:100_000_000L));double base=ns*(double)iso;Plan[] out=new Plan[3];double[] offsets={0,-dark,light};for(int i=0;i<3;i++){double product=base*Math.pow(2,offsets[i]);long t=Math.max(minNs,Math.min(cap,Math.round(product/Math.max(minIso,Math.min(maxIso,iso)))));int sensitivity=(int)Math.max(minIso,Math.min(maxIso,Math.round(product/t)));out[i]=new Plan(t,sensitivity);}double a=out[0].ns*(double)out[0].iso,b=out[1].ns*(double)out[1].iso,c=out[2].ns*(double)out[2].iso;return Math.log(a/b)/Math.log(2)>.25&&Math.log(c/a)/Math.log(2)>.25?out:null;}
+    /** Equal-exposure focus probes only; never alters final AE/bracket policy. */
+    public static Plan focusExposure(long ns,int iso,long minNs,long maxNs,int minIso,int maxIso){
+        if(ns<=0||iso<=0||minNs<=0||maxNs<minNs||minIso<=0||maxIso<minIso)return null;
+        long t=Math.max(minNs,Math.min(Math.min(maxNs,200_000_000L),Math.max(ns,60_000_000L)));
+        int sensitivity=(int)Math.max(minIso,Math.min(maxIso,Math.round(ns*(double)iso/t)));return new Plan(t,sensitivity);
+    }
     public static boolean matches(Plan p,Long ns,Integer iso,Integer ae){return p==null||ns!=null&&iso!=null&&ae!=null&&ae==0&&Math.abs((double)ns-p.ns)<=Math.max(2_000_000,p.ns*.1)&&Math.abs((double)iso-p.iso)<=Math.max(20,p.iso*.1);}
     public static boolean completeBracket(double[] evs){boolean dark=false,base=false,light=false;for(double ev:evs){if(!Double.isFinite(ev))continue;if(ev<-.25)dark=true;else if(ev>.25)light=true;else base=true;}return dark&&base&&light;}
     public static boolean focusConsistent(Float reference,Float current){return reference==null||current==null||Math.abs(reference-current)<=Math.max(.25f,Math.abs(reference)*.15f);}

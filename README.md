@@ -1,4 +1,4 @@
-# NightStack 1.0.0-rc2 — Performance & Quality
+# NightStack 1.0.0-rc3 — Performance & Refinement
 
 Fotografia computazionale Android offline, Camera2 esclusiva, nessuna libreria runtime esterna. Java 17 / C++17 / JNI, API 29+; compile/target 36. Candidata alla 1.0, non release stabile certificata. Mantiene applicationId e firma delle versioni precedenti.
 
@@ -14,13 +14,13 @@ Selezione fotocamera e risoluzione tra gli ID e le dimensioni YUV dichiarati; mo
 
 ## Motore, diagnostica e limiti
 
-Cache regionale automatica; accumulatori YUV C++ con fallback Java e scratch riutilizzato; nuova parte NEON limitata all'azzeramento buffer. Non ancora unificazione warp/accumulo, né piena vettorizzazione. Laboratorio → Motore Notte: Automatico (predefinito anche negli aggiornamenti), RGB alta precisione, YUV diretto (sempre subordinato alla verifica di coerenza). L’opzione direzionale rimane sperimentale. Raffiche parziali riutilizzate solo se sufficienti e coerenti. Report registra perdita buffer, AF, esposizioni e retry. Leggero/Standard/Completo come 0.21; Completo esporta parti con SHA256SUMS.txt per i file della parte. Il replay ricompone le parti, verifica i checksum presenti e rielabora anche il bokeh con la geometria salvata (i ritratti vecchi vengono sviluppati con il motore corrente, non bit-identici alla 0.23). Ancore brevi Notte ancora solo diagnostiche. Nessun modello o codice Photon proprietario importato.
+Cache regionale automatica; accumulatori YUV C++ con fallback Java, due bande native e scratch warp riutilizzato. La vettorizzazione NEON dell’accumulatore rimane limitata. Non ancora unificazione warp/accumulo, né piena vettorizzazione. Laboratorio → Motore Notte: Automatico (predefinito anche negli aggiornamenti), RGB alta precisione, YUV diretto (sempre subordinato alla verifica di coerenza). L’opzione direzionale rimane sperimentale. Raffiche parziali riutilizzate solo se sufficienti e coerenti. Report registra perdita buffer, AF, esposizioni e retry. Leggero/Standard/Completo come 0.21; Completo esporta parti con SHA256SUMS.txt per i file della parte. Il replay ricompone le parti, verifica i checksum presenti e rielabora anche il bokeh con la geometria salvata (i ritratti vecchi vengono sviluppati con il motore corrente, non bit-identici alla 0.23). Ancore brevi Notte ancora solo diagnostiche. Nessun modello o codice Photon proprietario importato.
 
 I test JVM/JNI x86_64 e il replay a 12 MP sono descritti in TEST_RESULTS.txt. APK e comportamento Camera2 non verificati su Android in questo ambiente. Prima della distribuzione verificare ogni modalità, rotazione, tap-to-focus, cambio sensore, lifecycle e ripristino sessione sul dispositivo. Bokeh da collaudare su persone reali. Non considerare i tempi desktop una previsione ARM.
 
 ## Compilazione e test
 
-GitHub Actions `.github/workflows/build.yml` usa JDK 17, Gradle 8.13, SDK 36, NDK 28.2.13676358 e CMake 3.22.1; esegue test JVM e JNI, build APK e lint. La firma rimane configurata con `NIGHTSTACK_KEYSTORE_BASE64` e `NIGHTSTACK_KEYSTORE_PASSWORD`; il package `it.nightstack.camera` non cambia. Non caricare chiavi nel repository. `versionCode` 26.
+GitHub Actions `.github/workflows/build.yml` usa JDK 17, Gradle 8.13, SDK 36, NDK 28.2.13676358 e CMake 3.22.1; esegue test JVM e JNI, build APK e lint. La firma rimane configurata con `NIGHTSTACK_KEYSTORE_BASE64` e `NIGHTSTACK_KEYSTORE_PASSWORD`; il package `it.nightstack.camera` non cambia. Non caricare chiavi nel repository. `versionCode` 27.
 
 ```sh
 bash tests/run.sh
@@ -63,3 +63,13 @@ Vedere `docs/RELEASE_GATE.md` per i criteri da verificare prima di pubblicare 1.
 - Dettaglio: maggiore recupero corroborato dal riferimento; SR resta opt-in, fattore automatico predefinito per nuove impostazioni e gate/pilot esistenti. Anti-rumore/Ritratto/Auto: filtro spaziale adattato alla stima di rumore residuo e texture del fuso; profilo Notte conservato.
 - Diagnostica: fase 03 non esportata per sviluppo non-Notte se il denoise è zero; report Fast Auto, nuova metrica AF, durata Ritratto, scelta motore e dimensioni view. Benchmark con fase 03 assente in quel caso è normale.
 - I sei test RC1 su Samsung documentano acquisizione riuscita; RC2 deve essere ricompilata e ricollaudata. I target di tempo Android sono obiettivi, non prestazioni garantite.
+
+## RC3 — consolidamento post-collaudo
+
+- HDR: piramide multiscala parallela, LUT e indici riutilizzati, nuovo campo `hdrPyramidAddSeconds` (solo aggiunta frame, incluso in accumulationSeconds). Kernel HDR C++ opzionale, non più veloce sul desktop.
+- Sviluppo: texture/denoise in bande su snapshot della tessera, parità con RC2. Registrazione con limite matematico di costo; scratch warp riutilizzato; accumulo YUV C++ parallelo a due bande. Non è ancora un kernel unico warp+accumulo.
+- AF computazionale esteso alle modalità compatibili quando stabile, escluso Fast Auto, usando esposizione di prova separata quando necessario. Il driver può non muovere la lente.
+- Ritratto: prior testa/busto più selettivo sopra le spalle; maschera inferiore RC2 preservata; sfondo ancora non uniforme in tutte le scene; maschera classica, non segmentazione semantica.
+- Notte: limita automaticamente a 8 frame nella fascia media 45–55 con ombre <50%, alte luci <2% e proxy SNR ≥18 se stabile; manuale e scene estreme intatti.
+- Diagnostica: `captureAndProcessingSeconds` non include esportazione ZIP successiva; `benchmarkMainExportBeforeReportSeconds` misura la porzione principale prima della scrittura del report, non le parti complete. Riepilogo app mostra anche tempo di esportazione complessiva.
+- RC2: tutti i sei modi acquisiti sul Samsung, ma non collaudati tutti i gate di qualità/prestazioni. RC3 non ancora verificata sul dispositivo.

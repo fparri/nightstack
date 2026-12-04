@@ -10,6 +10,13 @@
 #endif
 namespace {
 constexpr int CELL=32,R=12;
+// Independent row passes; no JNI access from workers. Keep bounded thread count.
+template<class Work> void rowsParallel(int w,int h,Work work){
+    if(int64_t(w)*h<160000||h<2||std::thread::hardware_concurrency()<2){work(0,h);return;}
+    std::thread worker;try{worker=std::thread(work,0,h/2);}catch(...){work(0,h);return;}
+    work(h/2,h);worker.join();
+}
+
 std::vector<int16_t> smooth(const int16_t* p,int w,int h){
     std::vector<int16_t> out(p,p+static_cast<size_t>(w)*h);
     for(int y=1;y<h-1;++y){int x=1;
@@ -25,12 +32,12 @@ std::vector<int16_t> smooth(const int16_t* p,int w,int h){
         for(;x<w-1;++x){int i=y*w+x;out[i]=(p[i]<0||p[i-1]<0||p[i+1]<0||p[i-w]<0||p[i+w]<0)?-1:(4*p[i]+p[i-1]+p[i+1]+p[i-w]+p[i+w]+4)/8;}
     }return out;
 }
-double cost(const int16_t* a,const int16_t* b,int w,int x,int y,double dx,double dy){
+double cost(const int16_t* a,const int16_t* b,int w,int x,int y,double dx,double dy,double limit=std::numeric_limits<double>::infinity()){
     // All queried coordinates are interior (margin R+8, correction <=7).
     int ix=static_cast<int>(std::floor(dx)),iy=static_cast<int>(std::floor(dy));double u=dx-ix,v=dy-iy;double sum=0;int n=0;
     for(int yy=y-R;yy<=y+R;yy+=4){const int16_t* ar=a+yy*w;const int16_t* br=b+(yy+iy)*w+ix;
         for(int xx=x-R;xx<=x+R;xx+=4){int p=br[xx],q=br[xx+1],r=br[xx+w],s=br[xx+w+1];if(std::min(std::min(p,q),std::min(r,s))<0)continue;
-            double val=(1-v)*(p+(q-p)*u)+v*(r+(s-r)*u);sum+=std::min(30.,std::abs(ar[xx]-val));++n;
+            double val=(1-v)*(p+(q-p)*u)+v*(r+(s-r)*u);sum+=std::min(30.,std::abs(ar[xx]-val));++n;if(sum>49*limit+1e-9)return std::numeric_limits<double>::infinity();
         }
     }return n<25?std::numeric_limits<double>::infinity():sum/n;
 }
@@ -45,7 +52,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistrati
         for(int j=0;j<ny;++j)for(int i=0;i<nx;++i){int x=(gx+i)*CELL-left,y=(gy+j)*CELL-top,k=j*nx+i;if(x<R+8||y<R+8||x>=w-R-8||y>=h-R-8)continue;
             double energy=0;int n=0;for(int yy=y-R;yy<=y+R;yy+=3)for(int xx=x-R;xx<=x+R;xx+=3){int p=yy*w+xx;energy+=std::abs(a[p-2]-a[p+2])+std::abs(a[p-2*w]-a[p+2*w]);++n;}energy/=n;if(energy<4)continue;
             double base=cost(a.data(),b.data(),w,x,y,0,0),best=base,bx=0,by=0;if(!std::isfinite(base))continue;
-            for(double step:{4.,2.,1.,.5,.25}){double cx=bx,cy=by;for(int v=-1;v<=1;++v)for(int u=-1;u<=1;++u){double tx=cx+u*step,ty=cy+v*step;if(std::abs(tx)>7||std::abs(ty)>7)continue;double c=cost(a.data(),b.data(),w,x,y,tx,ty)+.12*std::hypot(tx,ty);if(c<best){best=c;bx=tx;by=ty;}}}
+            for(double step:{4.,2.,1.,.5,.25}){double cx=bx,cy=by;for(int v=-1;v<=1;++v)for(int u=-1;u<=1;++u){double tx=cx+u*step,ty=cy+v*step;if(std::abs(tx)>7||std::abs(ty)>7)continue;if(u==0&&v==0)continue;double penalty=.12*std::hypot(tx,ty);if(penalty>=best)continue;double c=cost(a.data(),b.data(),w,x,y,tx,ty,best-penalty)+penalty;if(c<best){best=c;bx=tx;by=ty;}}}
             double evidence=base-best;if(evidence>.25&&evidence>base*.045){dx[k]=static_cast<float>(bx);dy[k]=static_cast<float>(by);}conf[k]=static_cast<float>(std::max(.18,std::min(1.,1-(best-std::max(2.5,energy*.09))/std::max(5.,energy*.48))));
         }
         env->SetFloatArrayRegion(jdx,0,cells,dx.data());env->SetFloatArrayRegion(jdy,0,cells,dy.data());env->SetFloatArrayRegion(jc,0,cells,conf.data());return env->ExceptionCheck()?JNI_FALSE:JNI_TRUE;
@@ -162,8 +169,8 @@ extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistrati
 #else
         std::fill(weights,weights+n,0.f);
 #endif
-        for(int j=0;j<h;j++)for(int i=0;i<w;i++){int k=j*w+i;if(p[k]<0)continue;int l=j*w+std::max(0,i-1),r=j*w+std::min(w-1,i+1),t=std::max(0,j-1)*w+i,b=std::min(h-1,j+1)*w+i;int z=(p[k]>>16)&255;double d=z-y(k);int a=std::abs(y(l)-y(r))<=std::abs(y(t)-y(b))?l:t,c=a==l?r:b;double sum=d;int count=1;if(p[a]>=0){sum+=((p[a]>>16)&255)-y(a);count++;}if(p[c]>=0){sum+=((p[c]>>16)&255)-y(c);count++;}double threshold=th[k],quality=(conf?uint8_t(conf[k])/255.:1.)*rel;double weight=quality*gate(std::abs(d),threshold*1.6)*gate(std::abs(sum/count),threshold);if(yw[k]>=2)weight*=gate(double(std::abs(float(z)-ys[k]/yw[k])),threshold*1.8);weights[k]=float(weight);ys[k]=float(ys[k]+weight*z);yw[k]=float(yw[k]+weight);if(sq)sq[k]=float(sq[k]+weight*weight);}
-        for(int j=0;j<ch;j++)for(int i=0;i<cw;i++){int k=j*cw+i,q=2*j*w+2*i,g=j/16*nx+i/16;double ws=0,uu=0,vv=0;for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){int m=q+dy*w+dx;if(p[m]<0)continue;double a=weights[m];int u=(p[m]>>8)&255,v=p[m]&255;a*=gate(double(std::abs(float(u)-us[k]/cweight[k])),double(3.f+2.f*su[g]))*gate(double(std::abs(float(v)-vs[k]/cweight[k])),double(3.f+2.f*sv[g]));ws+=a;uu+=a*u;vv+=a*v;}us[k]=float(us[k]+uu*.25);vs[k]=float(vs[k]+vv*.25);cweight[k]=float(cweight[k]+ws*.25);}
+        rowsParallel(w,h,[&](int start,int end){for(int j=start;j<end;j++)for(int i=0;i<w;i++){int k=j*w+i;if(p[k]<0)continue;int l=j*w+std::max(0,i-1),r=j*w+std::min(w-1,i+1),t=std::max(0,j-1)*w+i,b=std::min(h-1,j+1)*w+i;int z=(p[k]>>16)&255;double d=z-y(k);int a=std::abs(y(l)-y(r))<=std::abs(y(t)-y(b))?l:t,c=a==l?r:b;double sum=d;int count=1;if(p[a]>=0){sum+=((p[a]>>16)&255)-y(a);count++;}if(p[c]>=0){sum+=((p[c]>>16)&255)-y(c);count++;}double threshold=th[k],quality=(conf?uint8_t(conf[k])/255.:1.)*rel;double weight=quality*gate(std::abs(d),threshold*1.6)*gate(std::abs(sum/count),threshold);if(yw[k]>=2)weight*=gate(double(std::abs(float(z)-ys[k]/yw[k])),threshold*1.8);weights[k]=float(weight);ys[k]=float(ys[k]+weight*z);yw[k]=float(yw[k]+weight);if(sq)sq[k]=float(sq[k]+weight*weight);}});
+        rowsParallel(w,ch,[&](int start,int end){for(int j=start;j<end;j++)for(int i=0;i<cw;i++){int k=j*cw+i,q=2*j*w+2*i,g=j/16*nx+i/16;double ws=0,uu=0,vv=0;for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){int m=q+dy*w+dx;if(p[m]<0)continue;double a=weights[m];int u=(p[m]>>8)&255,v=p[m]&255;a*=gate(double(std::abs(float(u)-us[k]/cweight[k])),double(3.f+2.f*su[g]))*gate(double(std::abs(float(v)-vs[k]/cweight[k])),double(3.f+2.f*sv[g]));ws+=a;uu+=a*u;vv+=a*v;}us[k]=float(us[k]+uu*.25);vs[k]=float(vs[k]+vv*.25);cweight[k]=float(cweight[k]+ws*.25);}});
     }
     for(int i=0;i<9;i++)if(f[i])e->ReleaseFloatArrayElements(a[i],f[i],ok&&i>=2?0:JNI_ABORT);if(conf)e->ReleaseByteArrayElements(jc,conf,JNI_ABORT);if(th)e->ReleaseDoubleArrayElements(jt,th,JNI_ABORT);if(p)e->ReleaseIntArrayElements(jp,p,JNI_ABORT);if(ref)e->ReleaseIntArrayElements(jr,ref,JNI_ABORT);return ok?JNI_TRUE:JNI_FALSE;
 }

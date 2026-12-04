@@ -1,56 +1,29 @@
-NightStack 1.0.0-rc2 — risultati verificati, 2026-12-04
-VersionCode 26. Release candidate, non stabile.
+NightStack 1.0.0-rc3 — Performance & Refinement (versionCode 27)
+Verifiche desktop x86_64, Java 21 con javac --release 17, C++17 JNI.
+NIGHTSTACK_NATIVE_TEST=1 bash tests/run.sh: exit 0.
+52 sorgenti Java analizzati sintatticamente; 22 XML validi. Nessun import/chiamata Camera1.
+SDK Android e Gradle non disponibili: assembleRelease, lint, firma e HAL Android non eseguiti.
 
-JVM/JNI: NIGHTSTACK_NATIVE_TEST=1 bash tests/run.sh, exit 0.
-Java 17 / C++17 desktop; NEON ARM64 non eseguito. Output integrale in fondo.
-Ultima modifica successiva alla suite: impostazione Android HDR C++ sperimentale OFF
-per default (Java preferito); nessuna modifica al kernel o ai test. Ripetuto parsing
-sintattico Java: 52 sorgenti; parsing XML: 22 file. Nessun import Camera1.
-Parsing non equivale a compilazione Android o verifica dei tipi Android.
+CONFRONTI DIFFERENZIALI RC2 / RC3
+Java desktop, 513x387, Random(31), 4 CPU disponibili. 2 warm-up, 5 misure alternate per percorso; esecuzioni non isolate.
+Denoise residualAdaptive 50 + sharpen 35: RC2 54.915 ms, RC3 54.196 ms; pixel identici, Arrays.hashCode -1630371317.
+Piramide HDR: riferimento e quattro frame sintetici a EV -1.5/+1.5, blend 65: RC2 123.074 ms, RC3 78.754 ms; pixel identici, hash -1130836136.
+Hash test riproducibili in ReleaseRC3Test (1 e 4 CPU); nessuna previsione di velocità ARM.
+HDR accumulatore radiometrico scalare JNI rimane OFF di default: microbenchmark finale sottostante (non confondere con piramide multiscala).
 
-Microbenchmark HDR sintetico, 512x512 x 6, 1 warmup e 5 misure per backend:
-mediana Java 0.024394 s, C++ JNI scalare 0.038939 s, speedup 0.63x.
-Pixel e peso identici. C++ non promosso a default: opzione Laboratorio per test ARM.
-Nessun dato reale Android RC2, nessuna accelerazione HDR dichiarata.
+REPLAY REALE 12 MP
+Archivio NightStack_BENCHMARK_20261130_211441_698.zip, 8 YUV, FULL, 3000x4000, tile512, JPEG96, heap128MiB.
+NIGHTSTACK_NATIVE=1 NIGHTSTACK_REPLAY_HEAP=128m bash tools/replay.sh <archive> <output>
+RC2: 8/8, peso medio 6.3181, totale 30.49 s, fusion 28.96 s, development 10.841 s, accumulation 5.135 s, alignment 9.285 s.
+RC3: 8/8, peso medio 6.3181, totale 26.30 s, fusion 24.54 s, development 7.908 s, accumulation 4.105 s, alignment 9.000 s.
+SHA-256 entrambi JPEG: c747e96ee6388e7c2389baee396b62e400599bcecfcd5fc088cf15f9ba54b8ca
+Singole esecuzioni non isolate, stessa sorgente e parametri, non misura controllata su Samsung. Replay effettuato prima dell'ultimo affinamento esclusivo Ritratto, che non cambia il percorso Notte.
 
-Replay reale 8 YUV 12 MP benchmark precedente (statuetta), heap 128 MiB,
-JNI desktop, identiche opzioni e tile 512. RC1 27.62 s, RC2 26.35 s.
-Accettati 8/8, peso medio 6.3181, risultato 3000x4000.
-SHA-256 entrambi: c747e96ee6388e7c2389baee396b62e400599bcecfcd5fc088cf15f9ba54b8ca
-Singole esecuzioni non isolate: differenza temporale indicativa, non controllata.
-Fase                    RC1 s       RC2 s
-previewRegistration     2.060       1.736
-regionDecode            1.068       1.061
-alignment               8.915       8.698
-fineAlignment           4.726       4.467 (incluso in alignment)
-resampling              4.114       4.171 (incluso in alignment)
-accumulation            4.526       4.472
-development             9.215       8.909
-rasterWrite             0.101       0.080
-nativeWarpTiles           336         336
+RITRATTO REALE
+NightStack_BENCHMARK_20261204_211528_253.zip, 03_dopo_denoise.jpg, 2322x4128, geometria report, guida 358x640, forza55. Applicato esclusivamente bokeh RC2/RC3 su stesso intermedio, non replay integrale (mancano frame). Gradiente orizzontale medio Y RGB rispetto all'intermedio: volto 100/100%, maglione centrale 100/100%, sfondo alto dx 90.95/44.72%, sfondo basso dx 99.02/76.46%, spalla sx 14.44/14.44%. ROI campionate, non misura semantica. La spalla è già troppo sfocata in RC2: variante più aggressiva scartata, preservata maschera inferiore RC2. Separazione non perfetta. Due maschere su guida ridotta solo face-assisted.
 
-Ritratto reale: benchmark RC1 del 04/12/2026 15:10, fase 03 9.49 MP.
-Confronto isolato motore Ritratto, stessa geometria e intensità 55.
-Gradiente orizzontale medio relativo all'intermedio, quattro regioni campione:
-                          RC1 %       RC2 %
-volto                     100          100
-maglione                   99.99       100
-sfondo sinistra            82.52         5.66
-sfondo destra              87.55         3.15
-Non è un replay integrale, né una valutazione assoluta della nitidezza.
-Maschera classica: contorni complessi, zone di transizione, più soggetti e capelli
-restano da verificare. Nessuna segmentazione semantica o profondità.
-
-Benchmark RC1 Standard (sei modalità): senza buffer originali non è possibile
-riprodurre integralmente HDR, Auto, Dettaglio, Anti-rumore, Notte più recente.
-Autofocus: metrica sintetica superata, movimento fisico lente non verificato.
-Geometria: test sintetici superati, frontali ID 1 e 2 da verificare sul telefono.
-Fast Auto e riconoscimento HDR: policy sintetica superata; tempi Android ignoti.
-SR resta opt-in, fattore automatico per nuove impostazioni; non validato su Android.
-Warp+accumulo completamente unificati, NEON HDR integrale e nuova fusione di
-esposizioni miste Notte non implementati. Camera2 esclusiva e zero runtime libs.
-SDK Android e Gradle non presenti: assembleRelease, lint, firma e collaudo HAL
-non eseguiti. Vedere docs/RELEASE_GATE.md.
+DECISIONI E LIMITI
+Nessun cambio radicale di curva cromatica o UI. Fast Auto preservato. Notte automatico 8 frame solo in condizioni moderate favorevoli; non validato su dispositivo. AF esteso se stabile e manual focus/AE disponibili, eccetto Fast Auto e fallback AE, ancora da verificare fisicamente. HDR resta 6/9 automatico; C++ HDR scalare sperimentale. Warp e accumulo restano chiamate separate, scratch Java riusato; YUV due bande native. NEON integrale, fusione esposizioni miste Notte e segmentazione semantica non implementate. Super-risoluzione resta opt-in. Anteprima frontale RC2 non ancora confermata visivamente in entrambi gli ID. Diagnostica: tempo aggiunta piramide e ZIP principale prima del report separati; tempo di esportazione complessivo nel riepilogo app. Il totale fotografico precedente non comprendeva la successiva esportazione ZIP.
 
 --- OUTPUT SUITE JVM/JNI ---
 NATURAL maximum artificial tile-boundary jump: 0
@@ -86,6 +59,8 @@ PASS: scene adaptation, focus metric, filter parity hash 778142793
 PASS: portrait, HDR, YUV parity hash=-2128876876, weight=6.05902176272745
 PASS: edge matte, normalized circular aperture, adaptive preview policy, motion cap, HDR integrity
 PASS: RC2 preview geometry, fast auto, HDR detection, focus discrimination; HDR hash=1536929277 weight=3.377406300821
+PASS: RC3 exact RC2 texture/pyramid hashes, focus exposure, portrait seed protection
+PASS: RC3 exact RC2 texture/pyramid hashes, focus exposure, portrait seed protection
 PASS: replay verifies SHA-256 and rejects mismatched parts
 Texture amplitude old 0.829 / new 0.894
 PASS: flat MSE 57.73 -> 21.35; textured region old 23.85 / new 39.65
@@ -101,13 +76,13 @@ PASS: SR factor 5 -> 320x240
 PASS: SR factor 6 -> 384x288
 PASS: SR factor 0 -> 512x384
 PASS: RGB pyramid identity, invalid HDR, SR reconstruction and native fallback
-Java 0.182 s
-C++ JNI 0.120 s
+Java 0.224 s
+C++ JNI 0.158 s
 PASS: native C++ registration parity (-5819352739633246281)
-Java: 3 accepted, 0 native warps, 1.895 s alignment
-C++ JNI: 3 accepted, 96 native warps, 1.623 s alignment
+Java: 3 accepted, 0 native warps, 2.278 s alignment
+C++ JNI: 3 accepted, 96 native warps, 1.755 s alignment
 PASS: complete native warp parity (88a2aa25c51066aebb16f4ff3260b34dc677207a2e66b8a74aed2549e603f4c6)
 PASS: scene adaptation, focus metric, filter parity hash 778142793 (Java/C++ identical)
 PASS: portrait, HDR, YUV parity hash=-2128876876, weight=6.05902176272745 (Java/C++ identical)
 PASS: RC2 preview geometry, fast auto, HDR detection, focus discrimination; HDR hash=1536929277 weight=3.377406300821 (Java/C++ identical)
-HDR synthetic 512x512 x 6, 5 measured repetitions per path, Java median 0.024394 s, native median 0.038939 s, speedup 0.63x, exact output and weight
+HDR synthetic 512x512 x 6, 5 measured repetitions per path, Java median 0.021123 s, native median 0.047109 s, speedup 0.45x, exact output and weight

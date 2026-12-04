@@ -40,6 +40,7 @@ public final class SmartCapturePolicy {
         if(!automatic)return maximum;
         if(requested==Fusion.Mode.PORTRAIT)return Math.min(maximum,scene.valid&&scene.mean>=100?3:4);
         if(effective==Fusion.Mode.HDR)return Math.min(maximum,scene.valid&&scene.shadows>.35?9:6);
+        if(effective==Fusion.Mode.NIGHT&&stable&&!sr&&scene.valid&&scene.mean>=45&&scene.mean<55&&scene.shadows<.50&&scene.highlights<.02&&Double.isFinite(scene.snrProxy)&&scene.snrProxy>=18)return Math.min(maximum,8);
         if(requested==Fusion.Mode.NATURAL&&effective==Fusion.Mode.DENOISE&&scene.valid&&scene.mean>=125&&scene.shadows<.15)return Math.min(maximum,stable?3:4);
         return frames(scene,maximum,effective,sr,stable);
     }

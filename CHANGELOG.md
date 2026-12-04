@@ -1,5 +1,15 @@
 # Changelog NightStack
 
+## 1.0.0-rc3 – Performance & Refinement
+
+- Piramide HDR: cache luminanza e indici, bande parallele per costruzione/accumulo. Stesse regole e aritmetica RC2. Kernel HDR scalare ancora sperimentale, OFF di default: non accelerato nei microbenchmark desktop.
+- Filtri texture condivisi: bande su snapshot immutabile della tessera, pesi spaziali precalcolati; parità esatta.
+- Registrazione nativa: interrompe soltanto candidati il cui costo non può migliorare il minimo corrente; evita centro già valutato. Riutilizza buffer warp fra i frame della stessa tessera, anche YUV. Accumulo YUV a due bande C++ con barriera tra Y e UV. Non ancora un unico kernel warp+accumulo.
+- AF computazionale disponibile anche in altre modalità se stabile, con fuoco non confermato e controllo manuale supportato; Fast Auto escluso. Esposizione di prova separata da AE/bracketing definitivo.
+- Ritratto: prior testa più stretto, riduzione influenza del busto sopra le spalle e fusione conservativa con maschera RC2 nella parte inferiore; maschera ancora classica. Non risolve tutti i contorni o la segmentazione semantica.
+- Politica Notte: 8 frame automatici in fascia moderata con proxy SNR elevato, mantenute raffiche manuali e scene molto scure. HDR mantiene ridondanza 6/9. Auto HDR usa budget memoria HDR; diagnostica separa costo aggiunta piramide e tempo esportazione ZIP principale prima del report, tempo esportazione complessivo in riepilogo.
+- VersionCode 27, applicationId e firma invariati. Camera2 esclusiva, zero libs, nessun nuovo controllo obbligatorio. Collaudo Android ancora necessario.
+
 ## 1.0.0-rc2 – Performance & Quality
 
 - Correzione candidata anteprima frontale: stream preferenziale 4:3, fit uniforme, refresh trasformazione, crop del punto Ritratto e diagnostica view. Da verificare su entrambi gli ID anteriori.

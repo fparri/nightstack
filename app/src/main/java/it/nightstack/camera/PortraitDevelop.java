@@ -41,19 +41,30 @@ public final class PortraitDevelop {
     // Face detector estimates eyes and a torso-centred geometry. The head and
     // lower body use separate seed regions; background beside the head must not
     // inherit the much wider shoulder prior. A tap without a face keeps the generic prior.
-    private static double distancePrior(double x,double y,double cx,double cy,double rx,double ry,boolean face){
+    private static double distancePrior(double x,double y,double cx,double cy,double rx,double ry,boolean face,boolean refined){
         if(!face)return Math.hypot((x-cx)/Math.max(.01,rx*(y>cy?1.18:.85)),(y-cy)/Math.max(.01,ry));
-        double head=Math.hypot((x-cx)/Math.max(.01,.76*rx),(y-(cy-.32*ry))/Math.max(.01,.48*ry));
+        double head=Math.hypot((x-cx)/Math.max(.01,(refined?.62:.76)*rx),(y-(cy-.32*ry))/Math.max(.01,.48*ry));
         double torso=Math.hypot((x-cx)/Math.max(.01,rx*(1.1+.65*Math.max(0,(y-cy)/ry))),(y-(cy+.65*ry))/Math.max(.01,.82*ry));
-        return Math.min(head,torso);
+        // Prevent a broad torso prior from leaking into the background beside the head.
+        double gate=unit((y-(cy-.20*ry))/(.12*ry));
+        return Math.min(head,torso+(refined?1.5*(1-gate):0));
     }
     static float[] matte(int[] g,int w,int h,double cx,double cy,double rx,double ry,Runnable check){return matte(g,w,h,cx,cy,rx,ry,false,check);}
     static float[] matte(int[] g,int w,int h,double cx,double cy,double rx,double ry,boolean face,Runnable check){
+        float[] old=matteInternal(g,w,h,cx,cy,rx,ry,face,false,check);
+        if(!face)return old;
+        float[] candidate=matteInternal(g,w,h,cx,cy,rx,ry,true,true,check);
+        // New segmentation above the shoulder line only. Below it preserve the
+        // previous torso mask, rather than let head-background seeds spread into clothing.
+        for(int y=0;y<h;y++){check.run();double a=1-unit((y/(double)h-(cy-.23*ry))/(.13*ry));a=a*a*(3-2*a);if(a<=0)continue;for(int x=0;x<w;x++){int k=y*w+x;old[k]=(float)(old[k]*(1-a)+candidate[k]*a);}}
+        return old;
+    }
+    private static float[] matteInternal(int[] g,int w,int h,double cx,double cy,double rx,double ry,boolean face,boolean newPrior,Runnable check){
         int n=w*h;float[] prior=new float[n],fg=new float[n],bg=new float[n];
         Arrays.fill(fg,1e9f);Arrays.fill(bg,1e9f);
         int nf=0,nb=0;
         for(int y=0;y<h;y++){check.run();for(int x=0;x<w;x++){
-            int k=y*w+x;double yy=y/(double)h,d=distancePrior(x/(double)w,yy,cx,cy,rx,ry,face);
+            int k=y*w+x;double yy=y/(double)h,d=distancePrior(x/(double)w,yy,cx,cy,rx,ry,face,newPrior);
             double z=unit((d-.8)/(face?.53:.8));prior[k]=(float)(z*z*(3-2*z));
             if(d<=.58){fg[k]=0;nf++;}if(d>=(face?1.40:1.65)){bg[k]=0;nb++;}
         }}
