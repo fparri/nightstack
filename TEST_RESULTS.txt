@@ -1,3 +1,35 @@
+NightStack 1.0.0-rc7 — Camera Self-Test & Continuity (versionCode 31)
+Ciclo 2026-12-06. Input RC6/30: unzip -t PASS, configurazione verificata. Linux x86_64, OpenJDK 21.0.12.1, javac --release 17, JNI C++17.
+- NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh: exit 0. ReleaseRC7Test: metriche luma/gradient/focus proxy, FULL/LIMITED, MAE, confronto separato ISO e tempo, ROI invalida. Suite estesa comprende RGB sintetico 12 MP e JPEG sintetico 48 MP, parità Java/JNI, HDR, SR, memoria, annullamento, replay integrity. Ultimi ritocchi esclusivamente Android/diagnostica e documentazione, non modificano i kernel o test desktop.
+- Replay reale: NIGHTSTACK_NATIVE=1 NIGHTSTACK_REPLAY_HEAP=128m bash tools/replay.sh /mnt/data/NightStack_BENCHMARK_20261206_220905_245.zip /tmp/rc7replay 512; exit 0, 3000x4000, 4/4, peso 3.9967, 48 tessere cache. JPEG RC6/RC7 SHA-256 identico d12f01d2d46332fcc0ec613f22c3d255bbc413006d2ca0805a0c6df4809139b5. Tempo 10,17 s durante suite concorrente: non confrontabile e nessuna accelerazione nuova dichiarata.
+- Parsing sintattico Java 17: 87 sorgenti; XML: 22 validi. Controllo versione/master e bash -n. Non equivalgono a compilazione Android.
+- Self-Test: sessione separata e ROI luma, diagnostica su coppie stessa request/timestamp, fallback 2,1 MP se configurazione rifiutata, confronto ISP e AF condizionale; tutti i percorsi HAL ancora da collaudare. Nessuna prova fisica di focus, MTF, colore o geometria; nessuna attivazione vendor o 48 MP. Limiti autonomi: ROI 512², JPEG max 24 MiB, budget warmup/attese, massimo 12 MP comune, temperatura severa, confronto diottrie dopo due risultati metadata. I ritagli sono PNG grayscale non originali completi; eventuale errore di sessione prima del report appare nella UI. Nessun preset applicato automaticamente.
+- SDK/Gradle non presenti: assembleRelease, lintRelease, firma, zipalign, installazione, esecuzione Self-Test e HAL non verificati. Nessun APK. Non implementati motion metering temporale, fusione selettiva frequenze, nuova SR/matte/tono volti, nuova accelerazione: priorità nel MASTER_PROMPT. Gate Notte reale 8 frame e tutti i gate Android aperti.
+
+===== STORICO RC6 E PRECEDENTI =====
+NightStack 1.0.0-rc6 — Precision & Performance (versionCode 30)
+Ciclo 2026-12-06. Linux x86_64, OpenJDK 21, javac --release 17, C++17 JNI con -O3 -ffp-contract=off.
+Input RC5/29 verificato nel sorgente, benchmark 20261206_220905_245 + part01 (4 NV21 da 18.000.000 byte; 8 checksum SHA-256 corrispondenti; archivi integri). Report Android RC5: Dettaglio, 12 MP, 4/4, ISO 750, 40,001 ms, SR OFF, HQ/edge OFF, 32,09 s acquisizione+elaborazione. Questi sono dati del telefono forniti, non nuove misure RC6 Android.
+
+VALIDAZIONE RC6
+- NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh: exit 0. Suite estesa eseguita prima dell'aggiunta del solo contatore cache tiles e del rafforzamento dell'assert di utilizzo del cache; test mirato finale ReleaseRC6Test rieseguito 1/4 CPU, -Xmx128m, exit 0 entrambi. Test effettivo della cache (output e pesi identici a cache OFF), campioni invalidi, confidenza, più modalità, outlier.
+- WarpParityTest Java/JNI hash 88a2aa25c51066aebb16f4ff3260b34dc677207a2e66b8a74aed2549e603f4c6, native warp 96; NativeParityTest PASS. HDR, YUV, Night, SR, memoria, annullamento, cache, portrait sintetico e replay integrity PASS. HDR C++ mediana 53,876 ms vs Java 29,462 ms, output esatto; resta sperimentale.
+- Suite 12 MP RGB sintetica 8 frame heap 128 MiB: PASS, 70,2 s, 48 MB raster. Test 48 MP codifica JPEG regionale sintetico heap 48 MiB: PASS 2,08 s. Non fusione a 48 MP, non HAL.
+- Sintassi: JDK JavacTask.parse() --release 17, 84 sorgenti Java; 22 XML validi; bash -n tests/run.sh tools/replay.sh PASS. Non verifica semantica Android.
+
+REPLAY REALE DIFFERENZIALE
+Comando su ciascun sorgente: NIGHTSTACK_NATIVE=1 NIGHTSTACK_REPLAY_HEAP=128m bash tools/replay.sh NightStack_BENCHMARK_20261206_220905_245.zip <output> 512
+RC5: 4/4, 3000x4000, peso 3.9967; 8,42 s totale, 7,01 s fusione, 1,259 s accumulo, 3,005 s allineamento (1,243 s resampling incluso).
+RC6: 4/4, 3000x4000, peso 3.9967; 7,75 s totale, 6,55 s fusione, 1,076 s accumulo, 2,745 s allineamento (1,037 s resampling incluso).
+SHA256 JPEG desktop identico: d12f01d2d46332fcc0ec613f22c3d255bbc413006d2ca0805a0c6df4809139b5. Pixel RGB decodificati identici anche al JPEG Android RC5. Singole esecuzioni non controllate; non estrapolare prestazioni ARM. Dopo contatore cache tiles: nuovo replay exit 0, 48 tessere cache, stesso hash, 9,17 s totale durante suite concorrente (non confrontabile come tempo). SR mask 1, non richiesta.
+Tentativo nativo RGB separato: 144 chiamate, 8,43 s totale, accumulo 1,536 s, MAE RGB JPEG 0,00419, max 11, 43.743 pixel con almeno una differenza su 12M. Nessun vantaggio rispetto alla baseline, parità esatta non dimostrata; rimosso completamente dal sorgente consegnato. Restano ottimizzazioni esatte del warp e cache Java.
+
+LIMITI RC6
+- SDK Android/Gradle non disponibili: assembleRelease, lintRelease, firma, zipalign e installabilità non verificati; nessun APK. Non eseguito sul dispositivo. I dati del telefono provengono dai benchmark RC5 dell'utente.
+- AF preserve, MINIMAL e sharpening ISP sono implementati ma sperimentali, default precedenti preservati. Il budget 600 ms è una scelta ingegneristica autonoma, non prova ottica né limite assoluto della HAL. Nuove chiavi MediaTek solo lettura; High Quality YUV/remosaic non abilitati, semantica e valori legali ignoti. Non ricostruito dettaglio assente nel frame; non modificato il motore fotografico per simulare dettaglio o 48 MP. Niente nuova segmentazione o ricostruzione SR aggressiva.
+- Gate 8 NV21 reali Notte, Android, prestazioni ARM, comportamento fisico e qualità fotografica RC6 aperti. Resta release candidate.
+
+===== STORICO RC5 E PRECEDENTI =====
 NightStack 1.0.0-rc5 — Hardware & Capture Intelligence (versionCode 29)
 Ciclo 2026-12-06. Linux x86_64, OpenJDK 21.0.12.1, javac --release 17, C++17 JNI.
 Input NightStack-1.0.0-rc4-source.zip: unzip -t PASS, build RC4/28.

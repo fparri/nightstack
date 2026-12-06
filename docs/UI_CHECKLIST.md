@@ -1,4 +1,4 @@
-# Collaudo UI / Camera2 — 1.0.0-rc5
+# Collaudo UI / Camera2 — 1.0.0-rc7
 
 - Prima apertura con permessi, anteprima orientata correttamente, rotazione, sospensione e ritorno, scatti consecutivi, annullamento.
 - Auto / Notte / HDR / Ritratto dalla barra; Altro → Dettaglio / Anti-rumore. Apertura impostazioni e salvataggio preferenze. Icone, aree touch, lettura stato e progressi.
@@ -21,3 +21,15 @@ Checklist da eseguire sul dispositivo; nessuna casella dichiarata collaudata su 
 - In Dettaglio, selezionare una risoluzione Maximum Resolution solo se visibile; impostare 1×, 4 frame e cache sufficiente; se driver rifiuta, messaggio e ritorno ad Auto per il prossimo scatto. Nessun cambio automatico di risoluzione mentre si fotografa.
 - Verificare progressione da frame associati e successiva progressione fusione; annullamento durante acquisizione e salvataggio.
 - Confrontare ciascun esperimento con tutti gli altri disattivati; Ripristina riporta al default (lista max visibile, altri OFF, ISP HQ). Salvare benchmark Standard/Completo e JPG reali.
+
+## RC6 — prove di precisione
+
+- Impostazioni → Laboratorio: reset mantiene HQ, nitidezza ISP OFF, conserva blocco AF del driver OFF, riuso AF continuo OFF. Preferenze RC5 restano compatibili.
+- Prova A baseline: Altro → Dettaglio, 12 MP, 4 frame, 1×, SR OFF, HQ, nitidezza ISP OFF, benchmark Standard. Prova B identica ma conserva blocco AF del driver ON. Attendere assestamento senza cambiare distanza; verificare report e qualità, anche quando si ritorna alla procedura precedente.
+- Prova C: conserva blocco AF OFF, MINIMAL, edge OFF. Prova D: HQ, edge FAST. Isolare i controlli; usare stessa scena e illuminazione. Provare anche scatti consecutivi/annullamento.
+- Inviare report con `vendorRequestDefaults` (High Quality YUV/remosaic) e valori `vendor.com.mediatek.*`, anche se null o assenti. Non tentare valori vendor non documentati.
+
+## RC7 — Camera Self-Test
+- Prima inquadrare una scritta al centro e appoggiare il telefono; Impostazioni → Informazioni fotocamera → Camera Self-Test → Avvia e salva ZIP.
+- Verificare progressione, numero di coppie, risoluzione (o fallback), report e ritagli PNG, condivisione volontaria. Comparare baseline iniziale/finale, modo ISP effettivo, esposizione e fuoco; non interpretare proxy come dettaglio ottico assoluto.
+- Provare Chiudi / annulla durante acquisizione, pausa/ripresa, sensore frontale fixed-focus, rifiuto sessione; verificare ripristino preview, nessun file pending/orfano, preferenze immutate.

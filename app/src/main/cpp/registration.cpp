@@ -118,8 +118,11 @@ extern "C" JNIEXPORT jboolean JNICALL Java_it_nightstack_camera_NativeRegistrati
  if(jc){if(e->GetArrayLength(jc)!=3)return JNI_FALSE;e->GetIntArrayRegion(jc,0,3,c);int count=c[0]*c[1];if(c[0]<2||c[1]<2||c[2]<1||count>100000||!read(jcx,cx,count)||!read(jcy,cy,count))return JNI_FALSE;}
  if(e->ExceptionCheck())return JNI_FALSE;
  auto blend=[](const std::vector<float>& g,int stride,int i,int j,float u,float v){int k=j*stride+i;return (1-v)*((1-u)*g[k]+u*g[k+1])+v*((1-u)*g[k+stride]+u*g[k+stride+1]);};
- auto band=[&](int begin,int end){for(int k=begin,x=begin%w,y=begin/w;k<end;++k){double xx=l+x,yy=t+y;if(++x==w){x=0;++y;}float dx=0,dy=0,cf=1;
- if(jf){double u=xx/32.-f[2],v=yy/32.-f[3];int i=std::max(0,std::min(f[0]-2,int(std::floor(u)))),j=std::max(0,std::min(f[1]-2,int(std::floor(v))));float p=float(std::max(0.,std::min(1.,u-i))),q=float(std::max(0.,std::min(1.,v-j)));dx=blend(fx,f[0],i,j,p,q);dy=blend(fy,f[0],i,j,p,q);cf=blend(fc,f[0],i,j,p,q);conf[k]=static_cast<jbyte>(int(std::floor(cf*255.f+.5f)));}
+ struct FineAxis{int i;float f;};std::vector<FineAxis> ax(jf?w:0),ay(jf?h:0);
+ auto axis=[](int x,int origin,int count){double u=x/32.-origin;int i=std::max(0,std::min(count-2,int(std::floor(u))));return FineAxis{i,float(std::max(0.,std::min(1.,u-i)))};};
+ if(jf){for(int x=0;x<w;++x)ax[x]=axis(l+x,f[2],f[0]);for(int y=0;y<h;++y)ay[y]=axis(t+y,f[3],f[1]);}
+ auto band=[&](int begin,int end){for(int k=begin,x=begin%w,y=begin/w;k<end;++k){double xx=l+x,yy=t+y;float dx=0,dy=0,cf=1;
+ if(jf){const auto& a=ax[x];const auto& b=ay[y];dx=blend(fx,f[0],a.i,b.i,a.f,b.f);dy=blend(fy,f[0],a.i,b.i,a.f,b.f);cf=blend(fc,f[0],a.i,b.i,a.f,b.f);conf[k]=static_cast<jbyte>(int(std::floor(cf*255.f+.5f)));}if(++x==w){x=0;++y;}
  double px=(xx+dx+.5)/sx-.5,py=(yy+dy+.5)/sy-.5,mx=(m[4]-1)*.5,my=(m[5]-1)*.5;float ox=0,oy=0;
  if(jc){double ix=std::max(0.,std::min(m[4]-1,px)),iy=std::max(0.,std::min(m[5]-1,py));int i=std::min(c[0]-2,int(ix/c[2])),j=std::min(c[1]-2,int(iy/c[2]));float u=float((ix-i*c[2])/c[2]),v=float((iy-j*c[2])/c[2]);ox=blend(cx,c[0],i,j,u,v);oy=blend(cy,c[0],i,j,u,v);}
  double p=px-mx+ox,q=py-my+oy;double u=(mx+m[0]+m[2]*p-m[3]*q+.5)*sx-.5-a,v=(my+m[1]+m[3]*p+m[2]*q+.5)*sy-.5-b;out[k]=cubicPixel(raw.data(),rw,rh,u,v);}};

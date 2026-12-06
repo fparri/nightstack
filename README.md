@@ -1,8 +1,27 @@
-# NightStack 1.0.0-rc5 — Hardware & Capture Intelligence
+# NightStack 1.0.0-rc7 — Camera Self-Test & Continuity
 
 Fotografia computazionale Android offline, Camera2 esclusiva, nessuna libreria runtime esterna. Java 17 / C++17 / JNI, API 29+; compile/target 36. Candidata alla 1.0, non release stabile certificata. Mantiene applicationId e firma delle versioni precedenti.
 
-## RC5: hardware e acquisizione
+## RC7: Camera Self-Test & Continuity
+
+- Nuova diagnostica volontaria: Impostazioni → Informazioni fotocamera → Camera Self-Test · ISP e YUV/JPEG. Inquadrare scritte e texture al centro prima di aprirla, appoggiare il telefono e mantenere luce/distanza. Avvia e salva ZIP: sessione isolata con anteprima sospesa, coppie YUV/JPEG associate per timestamp, risoluzione comune fino a 12 MP; fallback di configurazione fino a 2,1 MP. Test NR ed EDGE dichiarati, baseline ripetuta, AE/AWB lock se disponibili, metadati e ritagli luma fino a 512². Confronto condizionale AF bloccato vs AF OFF stessa distanza dopo verifica dei metadati. ZIP in Download/NightStack con report e PNG dei ritagli, non benchmark Completo o JPEG integrali. Condivisione volontaria. Chiudi / annulla, pausa e temperatura severa interrompono il test. Nessuna preferenza modificata.
+- Ispirazione Camera ITS e documentazione stream Camera2: non certificazione ITS, non MTF, non misure di colore, nessun allineamento automatico dei ritagli. La combinazione YUV/JPEG può modificare il percorso ISP; non garantita a 12 MP su LIMITED. Report distingue requested/effective, FULL/LIMITED, confronto espositivo e assestamento; i risultati richiedono scena statica. Nessuna scrittura vendor o attivazione 48 MP.
+- `MASTER_PROMPT.md` è ora parte del sorgente e viene aggiornato ad ogni release. `tools/check_release.py` controlla la coerenza delle versioni in CI. I riferimenti scientifici e le priorità sono nel master; non duplicare lo storico.
+- Motori e default fotografici RC6 invariati. Nessun nuovo algoritmo motion metering, fusione in frequenza, matte o SR; il collaudo Self-Test serve a isolare i problemi prima di cambiare algoritmo. VersionCode 31; Android/HAL non verificati in questa consegna.
+
+## RC6: precisione e prestazioni (baseline storica)
+
+Sviluppata a partire dalla RC5 e dal benchmark reale Completo `NightStack_BENCHMARK_20261206_220905_245.zip` + `_part01.zip` (Samsung SM-A326B, Dettaglio, quattro NV21 4000×3000, ISO 750, 40 ms, zoom 1×, HQ, SR OFF). Tutti gli otto file della parte sono verificati via SHA-256. Samsung Camera 12 MP mostra scritte più nitide a esposizione simile, anche rispetto al riferimento NightStack; non è provato se la causa sia fuoco fisico, ISP o entrambe.
+
+- **Prestazioni:** precomputo delle coordinate della griglia fine nel warp C++ (aritmetica invariata); cache regionale opzionale automatica dei valori di rumore e direzione invarianti fra frame (Java, limite 600.000 pixel, due float/pixel, verifica heap con 32 MiB residui, fallback senza cache). Nessuna nuova libreria, nessun porting RGB forzato. Il tentativo di accumulatore RGB C++ è stato scartato: più lento nell'esecuzione di prova e differenze numeriche, codice escluso. Il replay reale RC5/RC6 è byte-identico, anche rispetto ai pixel decodificati del JPEG Android; singole prove desktop 8,42 / 7,75 s, non stima ARM. `diskTiming.accumulatorCacheTiles` registra l'effettivo uso. I kernel di sviluppo, le soglie di movimento, Night Color Engine e Ritratto non cambiano.
+- **Autofocus:** Laboratorio → Conserva blocco AF del driver · prova (OFF di default). Se AF AUTO già FOCUSED_LOCKED, due risultati freschi e stazionari entro un budget software di 600 ms, conserva AF AUTO/IDLE invece del passaggio a manuale AF OFF. In mancanza di conferma resta il percorso RC5; se la HAL non mantiene lo stato durante la raffica, il report lo esplicita, mantenendo la selezione per coerenza. Non è conferma ottica del fuoco. Provarlo separatamente dal riuso AF continuo, con blocca fuoco ON. `preserveAfRequested`, `focusSettleNote`, `focusSettleMs` e stati AF/lente per frame documentano il percorso. `focusCalibration` aggiunto all'inventario.
+- **ISP:** Laboratorio → Denoise ISP aggiunge MINIMAL dopo le tre scelte precedenti, indici preferenze 0/1/2 preservati. Nuova Nitidezza ISP OFF (baseline) / FAST / HIGH_QUALITY. Le richieste sono subordinate a modalità e chiavi dichiarate; i valori effettivi nei frame possono differire. Nessuna modifica al default. Confronti A/B su stessa scena, una sola variabile alla volta; non duplicare lo sharpening inutilmente.
+- **MediaTek:** whitelist dei risultati numerici/piccole serie (guadagni, luminosità, movimento, WB, HDR, MFNR, ZSL, single YUV NR e altri); Samsung mantenuto. `vendorRequestDefaults` nei benchmark registra tipo runtime e valore scalare della richiesta still effettivamente costruita, prima della raffica, per High Quality YUV, remosaic e pochi tag affini dichiarati o presenti; assenza/null/errore espliciti. Nessuna scrittura vendor, reflection, firma di sistema o libreria OEM. I nomi delle chiavi non dimostrano semantica, valori legali o accesso a nuovi stream. Sullo SM-A326B, inventario disponibile: massimo Camera2 YUV/JPEG 4000×3000 per ID 0, nessun RAW o Maximum Resolution/Extensions dichiarato. I 48 MP Samsung non sono ancora accessibili in NightStack. I nuovi metadati non influenzano gli algoritmi.
+- **SR:** report/replay espongono maschera delle fasi globali (bit per quadrante di fase frazionaria) e supporto dei singoli pilot. Soglie invariate; scelta Automatica già disponibile, nessuna forzatura 2×, nessun upscale spacciato per risoluzione nativa. Il precedente test 8 frame ha respinto SR (3/7 pilot validi). Per il confronto usare Dettaglio, SR realmente applicata, luce sufficiente e cache.
+
+Le prove complete su HAL e sul dispositivo, High Quality YUV/remosaic attivi, confronto diretto JPEG/YUV del driver, nuova ricostruzione delle texture, ulteriore fusione nativa/NEON, miglioramenti della SR, Ritratto e tutte le altre idee della roadmap restano aperte. Non sono state introdotte modifiche rischiose in assenza di misure. VersionCode 30; identità, firma, target/min SDK e configurazione CI preservati.
+
+## RC5: hardware e acquisizione (baseline storica)
 
 La RC5 mantiene Camera2 pubblica e il motore fotografico indipendente, con priorità alla portabilità (Android 10/API 29+, dispositivo con Camera2 YUV utilizzabile). Il riconoscimento del Galaxy A32 5G (famiglia SM-A326) è informativo: non concede privilegi né forza parametri. Tutte le decisioni si basano sulle capacità effettivamente dichiarate dal driver.
 
@@ -32,7 +51,7 @@ I test JVM/JNI x86_64, il test sintetico 12 MP e i replay (storico RC3 e sinteti
 
 ## Compilazione e test
 
-GitHub Actions `.github/workflows/build.yml` usa JDK 17, Gradle 8.13, SDK 36, NDK 28.2.13676358 e CMake 3.22.1; esegue test JVM e JNI, build APK e lint. La firma rimane configurata con `NIGHTSTACK_KEYSTORE_BASE64` e `NIGHTSTACK_KEYSTORE_PASSWORD`; il package `it.nightstack.camera` non cambia. Non caricare chiavi nel repository. `versionCode` 29.
+GitHub Actions `.github/workflows/build.yml` usa JDK 17, Gradle 8.13, SDK 36, NDK 28.2.13676358 e CMake 3.22.1; esegue test JVM e JNI, build APK e lint. La firma rimane configurata con `NIGHTSTACK_KEYSTORE_BASE64` e `NIGHTSTACK_KEYSTORE_PASSWORD`; il package `it.nightstack.camera` non cambia. Non caricare chiavi nel repository. `versionCode` 31 (release corrente).
 
 ```sh
 bash tests/run.sh

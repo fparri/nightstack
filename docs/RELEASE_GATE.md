@@ -1,10 +1,10 @@
 # Gate di pubblicazione 1.0.0 stabile
-Stato di questa consegna: **1.0.0-rc5**. Le verifiche desktop non certificano la HAL del dispositivo.
+Stato di questa consegna: **1.0.0-rc7**. Le verifiche desktop non certificano la HAL del dispositivo.
 
 | Gate | Criterio | Stato |
 |---|---|---|
-| JVM/JNI | Suite `NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh` senza errori | PASS desktop |
-| Replay | 8 YUV reali 12 MP, confronto con JPEG RC3, heap 128 MiB | Aperto RC5: benchmark reale assente; test sintetici separati |
+| JVM/JNI | Suite `NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh` senza errori | PASS desktop RC7 |
+| Replay | 8 YUV reali 12 MP, confronto con JPEG RC3, heap 128 MiB | Parziale RC7: replay reale 4 NV21 12 MP esatto RC5/RC6/RC7; pixel Android già verificati su RC6; 8 YUV reali Notte richiesti ancora aperti |
 | Android build | assembleRelease + lintRelease + firma e zipalign verificati | Da eseguire su GitHub Actions |
 | Acquisizione | Auto, Notte, HDR, Ritratto, Dettaglio, Anti-rumore: JPEG aperti in galleria e report coerenti | Da collaudare |
 | Anteprima e lifecycle | Frontale/posteriore, orientamento, zoom, tap, pausa/ripresa, scatti consecutivi, annullamento | Da collaudare |
@@ -14,12 +14,25 @@ Stato di questa consegna: **1.0.0-rc5**. Le verifiche desktop non certificano la
 | Prestazioni | Tempi sul Samsung, 8/12 frame, termica, memoria, recupero cache | Da collaudare |
 | Salvataggio | Originale opzionale, ZIP standard/completo, checksum, cache scarsa, nessun file orfano | Da collaudare |
 
-Se un gate fallisce, conservare report e correggere il difetto. Solo dopo esito positivo di tutti i gate si può pubblicare la 1.0.0 stabile con nuovo versionCode (almeno 30). Non è necessario introdurre funzioni ulteriori per il solo numero di versione.
+Se un gate fallisce, conservare report e correggere il difetto. Solo dopo esito positivo di tutti i gate si può pubblicare la 1.0.0 stabile con nuovo versionCode (almeno 32). Non è necessario introdurre funzioni ulteriori per il solo numero di versione.
 
-RC1: i sei benchmark sul Samsung hanno confermato acquisizione e salvataggio; qualità Ritratto/AF, geometria frontale e tempi non erano sufficienti. RC2: sei modalità provate, Fast Auto e Auto HDR funzionanti; bokeh asimmetrico, tempi elevati e AF da migliorare. RC3: PASS storico JVM/JNI e replay reale desktop, altri gate aperti. RC4: PASS desktop e replay sintetico, Android ancora aperto. RC5: i gate Android e replay reale rimangono aperti.
+RC1: i sei benchmark sul Samsung hanno confermato acquisizione e salvataggio; qualità Ritratto/AF, geometria frontale e tempi non erano sufficienti. RC2: sei modalità provate, Fast Auto e Auto HDR funzionanti; bokeh asimmetrico, tempi elevati e AF da migliorare. RC3: PASS storico JVM/JNI e replay reale desktop, altri gate aperti. RC4: PASS desktop e replay sintetico, Android ancora aperto. RC5: benchmark Dettaglio 4 NV21 reale fornito dopo la consegna; non tutti i gate Android completati. RC6: suite desktop e replay Dettaglio reale PASS, restano aperti gli altri gate.
 
 Gate integrativi RC5 (non equivalgono a una certificazione del dispositivo):
 - Inventario per tutti gli ID, anche anteriori 1/2 se visibili, e confronto formato/modalità; verificare che i tag siano accessibili senza privilegi.
 - Se disponibile, Maximum Resolution 48 MP in Dettaglio, zoom 1×, 4 frame, SR OFF, cache sufficiente; verificare JPEG, dimensioni effettive, sensorPixelMode e rientro ad Auto se HAL rifiuta. Misurare qualità reale rispetto a 12 MP e Samsung Camera.
 - Esperimenti uno alla volta: riuso AF (scena statica/variata), anti-flicker (lampade e luce naturale, EV reali), volti (persona in Notte), ISP HQ/FAST/OFF, worker I/O (scatti consecutivi, annullamento, pausa, cache scarsa).
 - Verificare termica, tempi di acquisizione e pack+write senza sommarli se sovrapposti.
+
+Gate integrativi RC6:
+- Dettaglio 12 MP, 4 frame, HQ/OFF edge, SR OFF: confronto baseline RC5 con RC6, benchmark Standard per tempi e Completo per replay. Misurare almeno tre ripetizioni alternate con termica normale; nessuna estrapolazione dei tempi desktop.
+- Attivare Conserva blocco AF del driver, lasciando OFF riuso AF continuo. Verificare fuoco vicino/lontano, tap, `focusSettleNote`, `focusSettleMs`, `afState`, `afMode`, `lensState`, nitidezza per frame e diottrie; riportare mancata conferma, evitare loop.
+- Separatamente confrontare MINIMAL e Nitidezza ISP FAST/HIGH_QUALITY. Verificare `ispNoiseRequested`, `ispEdgeRequested`, `noiseMode`, `edgeMode`.
+- Esaminare `vendorRequestDefaults` e `vendor.com.mediatek.*` nel benchmark; assenza o valore sconosciuto non autorizza scritture vendor. 48 MP solo se stream dichiarato.
+- SR in Dettaglio, Automatica o 2×, controllare `srActualScale`, `srReason`, `diskTiming.srPhaseMask`, `diskTiming.srPilotSupport`, `srTileCoverage` e risoluzione JPEG. Non abbassare i gate senza prova fotografica.
+
+## Gate integrativi RC7
+- Self-Test su ID 0 e frontali compatibili; risoluzione e timestamp coincidenti per ciascuna coppia; se configurazione rifiutata, fallback esplicito o errore controllato.
+- Verificare modalità ISP richieste/effettive, baseline ripetuta, comparabilità ISO/tempo, fuoco e stabilità; confronto AF manuale solo condizionale. Nessuna certificazione ITS.
+- Annullamento, pausa/ripresa, temperatura severa, sessione rifiutata, ZIP parziale/errore, pulizia, preferenze immutate, ripristino anteprima; nessuna foto di test in galleria.
+- `python3 tools/check_release.py` PASS prima della distribuzione.

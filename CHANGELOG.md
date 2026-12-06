@@ -1,5 +1,19 @@
 # Changelog NightStack
 
+## 1.0.0-rc7 – Camera Self-Test & Continuity
+
+- Camera Self-Test opt-in: coppie JPEG/YUV stessa request e timestamp, fallback di configurazione, test ISP e confronto AF condizionale, metriche/PNG luma, ZIP locale. Nessuna scrittura vendor, default e kernel invariati.
+- Master prompt versionato nella radice, controllo di coerenza in CI, fonti Android/Google Research e roadmap aggiornata. VersionCode 31.
+- Replay reale RC6/RC7 byte-identico; diagnostica HAL e build Android ancora da collaudare. Consultare TEST_RESULTS.txt.
+
+## 1.0.0-rc6 – Precision & Performance
+
+- MediaTek: risultati in whitelist e diagnostica in sola lettura dei valori/tipi request High Quality YUV, remosaic e affini. Inventario calibrazione lente. Nessuna scrittura vendor e nessun nuovo formato non dichiarato.
+- Confronti ISP MINIMAL e EDGE FAST/HIGH_QUALITY, default HQ/OFF invariato. Conservazione blocco AF AUTO sperimentale, due stati stazionari freschi, budget 600 ms, fallback RC5 e report.
+- Warp C++: indici/pesi fine grid per asse precalcolati; accumulo RGB Java: cache invarianti rumore/direzione con limite heap e fallback. Replay reale 4 NV21 12 MP esatto. Accumulatore RGB C++ sperimentato e scartato.
+- SR: maschera fasi e supporto pilot nel report/replay, nessun allentamento dei gate. VersionCode 30, aggiornamento nomi APK CI, identità/SDK/firma invariati.
+- Android build, HAL e test qualità delle opzioni sperimentali ancora aperti. Si veda TEST_RESULTS.txt.
+
 ## 1.0.0-rc5 – Hardware & Capture Intelligence
 
 - Inventario Camera2 in UI/benchmark; stream standard/Maximum Resolution, JPEG/RAW, Extensions, tag Samsung in sola lettura e metadati effettivi.

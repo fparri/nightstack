@@ -37,7 +37,7 @@ final class HardwareIntelligence {
             j.put("manufacturer",Build.MANUFACTURER).put("model",Build.MODEL).put("sdk",Build.VERSION.SDK_INT).put("a32Family",samsungA32()).put("id",id);
             j.put("hardwareLevel",c.get(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL));j.put("facing",c.get(CameraCharacteristics.LENS_FACING));j.put("physicalIds",new JSONArray(c.getPhysicalCameraIds()));
             j.put("capabilities",array(c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES))).put("noiseModes",array(c.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES))).put("edgeModes",array(c.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES))).put("afModes",array(c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES))).put("antiBandingModes",array(c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_ANTIBANDING_MODES))).put("faceModes",array(c.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)));
-            Camera2Burst.put(j,"exposureRange",Objects.toString(c.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE),null));Camera2Burst.put(j,"isoRange",Objects.toString(c.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE),null));Camera2Burst.put(j,"minimumFocusDiopters",c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE));Camera2Burst.put(j,"timestampSource",c.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE));
+            Camera2Burst.put(j,"exposureRange",Objects.toString(c.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE),null));Camera2Burst.put(j,"isoRange",Objects.toString(c.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE),null));Camera2Burst.put(j,"minimumFocusDiopters",c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE));Camera2Burst.put(j,"timestampSource",c.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE));Camera2Burst.put(j,"focusCalibration",c.get(CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION));
             StreamConfigurationMap standard=c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP),max=maximum(c);
             j.put("yuv",streams(standard,ImageFormat.YUV_420_888)).put("jpeg",streams(standard,ImageFormat.JPEG)).put("raw",streams(standard,ImageFormat.RAW_SENSOR)).put("maximumYuv",streams(max,ImageFormat.YUV_420_888)).put("maximumJpeg",streams(max,ImageFormat.JPEG)).put("maximumRaw",streams(max,ImageFormat.RAW_SENSOR));
             JSONArray vendor=new JSONArray();List<CaptureResult.Key<?>> resultKeys=c.getAvailableCaptureResultKeys();if(resultKeys!=null)for(CaptureResult.Key<?> k:resultKeys)if(!k.getName().startsWith("android."))vendor.put(k.getName());j.put("vendorResultKeys",vendor);
@@ -55,10 +55,31 @@ final class HardwareIntelligence {
     private static JSONArray sizeNames(List<Size> sizes){JSONArray a=new JSONArray();if(sizes!=null)for(Size size:sizes)a.put(size.toString());return a;}
     private static JSONArray array(int[] values){JSONArray a=new JSONArray();if(values!=null)for(int x:values)a.put(x);return a;}
     private static final Set<String> VENDOR_SUFFIX=new HashSet<>(Arrays.asList("focusLensPos","focusLensPosStall","focusLensInfo","captureTotalGain","drcRatio","captureEv","singleLuminance","brightnessValue","refFrameIndex","pafMode","noiseIndex","lightCondition","dynamicShotCondition","dynamicShotCaptureDuration","flickerDetectResult","sceneFlickerValue","nightModeSuggestion","nightIconState","wdrExposureTime","wdrSensitivity","overHeatHint"));
+    private static final Set<String> MTK_RESULT=new HashSet<>(Arrays.asList(
+        "com.mediatek.nrfeature.3dnrmode", "com.mediatek.hdrfeature.hdrDetectionResult", "com.mediatek.hdrfeature.vhdrResult",
+        "com.mediatek.mfnrfeature.mfbmode", "com.mediatek.mfnrfeature.mfbresult", "com.mediatek.mfnrfeature.aismode", "com.mediatek.mfnrfeature.aisresult", "com.mediatek.mfnrfeature.goldenindex",
+        "com.mediatek.3afeature.aeAverageBrightness", "com.mediatek.3afeature.aeCaptureSelectionShutter", "com.mediatek.3afeature.aeCaptureSelectionISO", "com.mediatek.3afeature.awbCct", "com.mediatek.3afeature.aeSensorGain", "com.mediatek.3afeature.aeIspGain", "com.mediatek.3afeature.aeLuxIndex", "com.mediatek.3afeature.aishutExistMotion", "com.mediatek.3afeature.aishutExposuretime", "com.mediatek.3afeature.aishutISO", "com.mediatek.control.capture.next.ready", "com.mediatek.control.capture.zsl.mode", "com.mediatek.control.capture.singleYuvNr.mode", "com.mediatek.control.capture.inSensorZoom.mode"));
+    private static final Set<String> MTK_REQUEST=new HashSet<>(Arrays.asList(
+        "com.mediatek.control.capture.highQualityYuv", "com.mediatek.control.capture.remosaicenable", "com.mediatek.control.capture.seamless.remosaicenable", "com.mediatek.control.capture.singleYuvNr", "com.mediatek.control.capture.singleYuvNr.mode", "com.mediatek.mfnrfeature.mfbmode", "com.mediatek.mfnrfeature.aismode"));
+    // Observe the actual still-capture template, never guess vendor enum values or construct hidden keys.
+    static JSONObject requestValues(CameraCharacteristics chars,CaptureRequest request){
+        JSONObject out=new JSONObject();
+        Map<String,CaptureRequest.Key<?>> candidates=new LinkedHashMap<>();
+        List<CaptureRequest.Key<?>> declared=chars.getAvailableCaptureRequestKeys();
+        if(declared!=null)for(CaptureRequest.Key<?> k:declared)if(MTK_REQUEST.contains(k.getName()))candidates.put(k.getName(),k);
+        for(CaptureRequest.Key<?> k:request.getKeys())if(MTK_REQUEST.contains(k.getName()))candidates.put(k.getName(),k);
+        for(CaptureRequest.Key<?> k:candidates.values())try{
+            Object v=request.get(k);JSONObject row=new JSONObject();
+            row.put("present",v!=null).put("type",v==null?"unavailable":v.getClass().getName());
+            if(v instanceof Boolean || v instanceof Number && Double.isFinite(((Number)v).doubleValue()))row.put("value",v);
+            out.put(k.getName(),row);
+        }catch(Exception err){try{out.put(k.getName(),new JSONObject().put("present",false).put("error",err.getClass().getSimpleName()));}catch(JSONException ignored){}}
+        return out;
+    }
     /** Flat fields preserve the legacy desktop replay's flat camera2Frames schema. */
     static void appendVendorValues(JSONObject j,CaptureResult result)throws JSONException{
         for(CaptureResult.Key<?> k:result.getKeys()){
-            String n=k.getName();if(!n.startsWith("samsung.android.")||!VENDOR_SUFFIX.contains(n.substring(n.lastIndexOf('.')+1)))continue;
+            String n=k.getName();if(!MTK_RESULT.contains(n)&&!(n.startsWith("samsung.android.")&&VENDOR_SUFFIX.contains(n.substring(n.lastIndexOf('.')+1))))continue;
             try{Object v=result.get(k);if(v instanceof Number&&Double.isFinite(((Number)v).doubleValue())||v instanceof Boolean)j.put("vendor."+n,v);else if(v!=null&&v.getClass().isArray()&&java.lang.reflect.Array.getLength(v)<=32){StringBuilder a=new StringBuilder();for(int i=0;i<java.lang.reflect.Array.getLength(v);i++){Object x=java.lang.reflect.Array.get(v,i);if(x instanceof Number&&Double.isFinite(((Number)x).doubleValue())||x instanceof Boolean){if(a.length()>0)a.append(',');a.append(x);}}if(a.length()>0)j.put("vendor."+n,a.toString());}}catch(RuntimeException ignored){}
         }
     }

@@ -52,6 +52,16 @@ public final class Fusion {
     void enableTemporalBands(){temporalBands=new TemporalBands(ref,w,h,noiseMap,directions); }
     void setAccelerator(Accelerator a){accelerator=a;}
     private boolean prealigned;
+    private float[] cachedNoise,cachedDirection;
+    private boolean cacheConsidered;
+    boolean accumulatorCacheUsed(){return cachedNoise!=null;}
+    private void prepareAccumulatorCache(){
+        if(cacheConsidered)return;cacheConsidered=true;
+        if(Boolean.getBoolean("nightstack.noAccumulatorCache")||ref.length<160000||ref.length>600000)return;
+        Runtime rt=Runtime.getRuntime();long free=rt.maxMemory()-(rt.totalMemory()-rt.freeMemory());
+        if(free<32*1048576L+8L*ref.length)return;
+        try{float[] sigma=new float[ref.length],dir=new float[ref.length];ParallelBands.sum(w,h,(start,end)->{for(int y=start;y<end;y++){checkCancelled();for(int x=0;x<w;x++){int i=y*w+x;sigma[i]=noiseMap.at(x,y);dir[i]=directions.axisX(x,y);}}return 0;});cachedNoise=sigma;cachedDirection=dir;}catch(OutOfMemoryError ignored){cachedNoise=null;cachedDirection=null;}
+    }
     private byte[] registrationConfidence;
     private int globalMedian=-1,globalBrackets=-1,globalP95=-1;
     private double globalTint=Double.NaN;private NightDevelop.Region globalGrid;
@@ -295,6 +305,7 @@ public final class Fusion {
         for(int i=0;i<256;i++){rad[i]=clamp((int)Math.round(LINEAR[i]*scale),0,4095);matchLut[i]=(int)Math.round(255*(1-ramp(i,18-10*strict,95-55*strict)));}
         int result=sumR==null&&accelerator!=null&&prealigned&&!hdr?accelerator.add(w,h,ref,frame,r,g,b,n,registrationConfidence,noiseMap,directions,rad,matchLut,SRGB,this::checkCancelled):-1;
         if(hdr&&prealigned){checkCancelled();result=NativeRegistration.accumulateHdr(w,h,ref,frame,r,g,b,n,registrationConfidence,directions,lut,rad,matchLut,HDR_LIGHT,HDR_DARK,ev);checkCancelled();}
+        if(result<0&&prealigned&&!hdr)prepareAccumulatorCache();
         int added=result>=0?result:ParallelBands.sum(w,h,(start,end)->accumulateBand(frame,t,ev,lut,hdr,rad,matchLut,start,end));
         if(added==0)return false;accepted++;if(hdr&&Math.abs(ev)>=.25)bracketed++;return true;
     }
@@ -308,9 +319,11 @@ public final class Fusion {
             for(int x=0;x<w;x++){
                 int i=y*w+x,p=pixels[x],q=ref[i];if(p<0)continue;
                 int quality=hdr?hdrQuality(p):255;
-                int local=directions.residual(x,y,cur[x],cur[Math.max(0,x-1)],cur[Math.min(w-1,x+1)],prev[x],next[x]);
+                int left=cur[Math.max(0,x-1)],right=cur[Math.min(w-1,x+1)];
+                float sigma=hdr?0:cachedNoise!=null?cachedNoise[i]:noiseMap.at(x,y);
+                int local=cachedDirection==null?directions.residual(x,y,cur[x],left,right,prev[x],next[x]):DirectionMap.residualWithAxis(cachedDirection[i],cur[x],left,right,prev[x],next[x]);
                 // Adapt rejection to measured JPEG noise, while retaining a hard motion guard.
-                int allowance=hdr?0:Math.min(16,Math.max(0,Math.round(noiseMap.at(x,y)*1.6f-3)));
+                int allowance=hdr?0:Math.min(16,Math.max(0,Math.round(sigma*1.6f-3)));
                 int match=(matchLut[Math.max(0,cur[x]-allowance)]*matchLut[Math.max(0,local-allowance)]+127)/255;
                 if(hdr&&ev>=-.18)quality=(quality*HDR_LIGHT[maxChannel(q)]+127)/255;
                 if(hdr&&ev<=.18)quality=(quality*HDR_DARK[lum(q)]+127)/255;
@@ -318,7 +331,7 @@ public final class Fusion {
                 int weight=(15*quality*match+32512)/65025;if(weight==0)continue;
                 int old=n[i]&255;
                 // A bounded running-estimate gate rejects transient outliers without replacing the reference guard.
-                if(!hdr&&old>=30){int estimate=(77*SRGB[r[i]&65535]+150*SRGB[g[i]&65535]+29*SRGB[b[i]&65535])>>8;int delta=Math.abs(lum(p)-estimate);double limit=Math.max(12,4*noiseMap.at(x,y)+6);if(delta>limit)weight=(int)Math.round(weight*Math.max(0,1-(delta-limit)/(2*limit)));}
+                if(!hdr&&old>=30){int estimate=(77*SRGB[r[i]&65535]+150*SRGB[g[i]&65535]+29*SRGB[b[i]&65535])>>8;int delta=Math.abs(lum(p)-estimate);double limit=Math.max(12,4*sigma+6);if(delta>limit)weight=(int)Math.round(weight*Math.max(0,1-(delta-limit)/(2*limit)));}
                 if(weight==0)continue;weight=Math.min(weight,255-old);if(weight<=0)continue;int total=old+weight;
                 if(sumR!=null){sumR[i]+=LINEAR16[(p>>16)&255]*weight;sumG[i]+=LINEAR16[(p>>8)&255]*weight;sumB[i]+=LINEAR16[p&255]*weight;
                     // 12-bit view for the existing robust motion gate only; exact sums are retained.

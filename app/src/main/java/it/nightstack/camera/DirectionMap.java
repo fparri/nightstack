@@ -13,7 +13,8 @@ final class DirectionMap {
     float axisXY(int x,int y){return sample(xy,x,y);}
     int columns(){return nx;} int rows(){return ny;} float[] grid(){return xx;}
     // Smooth residuals preferentially along an edge, not across it.
-    int residual(int x,int y,int center,int left,int right,int up,int down){float d=sample(xx,x,y);float horizontal=1-.8f*d,vertical=1+.8f*d;return Math.round((4*center+horizontal*(left+right)+vertical*(up+down))/8);}
+    int residual(int x,int y,int center,int left,int right,int up,int down){return residualWithAxis(sample(xx,x,y),center,left,right,up,down);}
+    static int residualWithAxis(float d,int center,int left,int right,int up,int down){float horizontal=1-.8f*d,vertical=1+.8f*d;return Math.round((4*center+horizontal*(left+right)+vertical*(up+down))/8);}
     // Directional penalty for interpolation across the dominant gradient.
     float coherence(int x,int y){return Math.min(1,(float)Math.hypot(sample(xx,x,y),sample(xy,x,y)));}
 }
