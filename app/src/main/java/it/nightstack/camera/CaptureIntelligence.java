@@ -25,5 +25,36 @@ public final class CaptureIntelligence {
         int cap=Math.min(configured>0?configured:400,stable?400:100);
         return faces?Math.min(cap,80):cap;
     }
+    /** Only fully calibrated distance is eligible for the legacy AF-to-manual handoff. */
+    public static boolean manualHandoffAllowed(Integer calibration){return calibration!=null&&calibration==2;}
+    public static boolean retainAf(boolean preferDriver,Integer calibration){return preferDriver||!manualHandoffAllowed(calibration);}
+    /** Automatic edge is a conservative, opt-in capability-based candidate for Detail only. */
+    public static int edgeMode(int preference,boolean detail,boolean sr,boolean mediatek,boolean uncalibrated,int[] modes){
+        int requested=preference==1?1:preference==2?2:preference==3&&detail&&!sr&&mediatek&&uncalibrated?1:0;
+        if(YuvPacking.contains(modes,requested))return requested;
+        return YuvPacking.contains(modes,0)?0:-1;
+    }
+    public static int coordinatedSharp(int sharp,int preference,int requested,int[] effective){
+        if(preference!=3||requested!=1||effective==null||effective.length==0)return sharp;
+        for(int edge:effective)if(edge!=1)return sharp;
+        return (int)Math.round(sharp*.70); // candidate, only confirmed hardware FAST, explicit overrides untouched
+    }
+    /** Missing metadata is unknown, not evidence of an unlocked lens. */
+    public static int retainedAfStatus(Integer mode,Integer state,Integer lens){
+        if(mode!=null&&mode!=1||state!=null&&state!=4||lens!=null&&lens==1)return -1;
+        return mode!=null&&state!=null&&lens!=null?1:0;
+    }
+    /** Preview-only motion proxy; subtract global brightness shift, reject exposure jumps. */
+    public static double previewMotion(int[] a,int[] b){
+        if(a==null||b==null||a.length!=b.length||a.length<64)return Double.NaN;
+        long sum=0;for(int i=0;i<a.length;i++)sum+=NoiseMap.luma(b[i])-NoiseMap.luma(a[i]);
+        double offset=sum/(double)a.length;if(Math.abs(offset)>12)return Double.NaN;
+        int changed=0;for(int i=0;i<a.length;i++)if(Math.abs(NoiseMap.luma(b[i])-NoiseMap.luma(a[i])-offset)>18)changed++;
+        return changed/(double)a.length;
+    }
+    public static int motionCeiling(int configured,boolean stable,double motion){
+        int cap=nightCeiling(configured,stable,false);
+        return Double.isFinite(motion)&&motion>=.18?Math.min(cap,60):cap;
+    }
     public static boolean optionalWork(int thermal){return thermal<3;} // Android THERMAL_STATUS_SEVERE=3, unknown=-1 preserves legacy.
 }

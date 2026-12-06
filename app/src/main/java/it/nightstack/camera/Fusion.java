@@ -32,6 +32,7 @@ public final class Fusion {
             this.srScaleQuarter=scaleQuarter==0||scaleQuarter==5||scaleQuarter==6?scaleQuarter:8;
             this.adaptiveNight=adaptiveNight;this.nightIso=Math.max(0,nightIso);this.nightExposure=Double.isFinite(nightExposure)?Math.max(0,nightExposure):0;this.multiBand=multiBand;this.sharp=clamp(sharp,0,100);this.noise=clamp(noise,0,100);this.hdr=clamp(hdr,0,100);this.ghost=clamp(ghost,0,100);this.best=best;this.rotation=rotation;this.superResolution=superResolution;
         }
+        public Options withSharp(int value){return new Options(value,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,srScaleQuarter,highPrecision,nativeYuv,adaptiveSpatial);}
         public Options preciseNight(){return new Options(sharp,noise,hdr,ghost,best,rotation,superResolution,multiBand,adaptiveNight,nightIso,nightExposure,srScaleQuarter,true,false,false);}
         public Options nativeYuvNight(){return new Options(sharp,noise,hdr,ghost,best,rotation,false,false,adaptiveNight,nightIso,nightExposure,srScaleQuarter,true,true,false);}
         public Options adaptiveSpatialNight(){return new Options(sharp,noise,hdr,ghost,best,rotation,false,false,adaptiveNight,nightIso,nightExposure,srScaleQuarter,true,true,true);}

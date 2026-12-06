@@ -1,4 +1,4 @@
-# Collaudo UI / Camera2 — 1.0.0-rc7
+# Collaudo UI / Camera2 — 1.0.0-rc8
 
 - Prima apertura con permessi, anteprima orientata correttamente, rotazione, sospensione e ritorno, scatti consecutivi, annullamento.
 - Auto / Notte / HDR / Ritratto dalla barra; Altro → Dettaglio / Anti-rumore. Apertura impostazioni e salvataggio preferenze. Icone, aree touch, lettura stato e progressi.
@@ -33,3 +33,8 @@ Checklist da eseguire sul dispositivo; nessuna casella dichiarata collaudata su 
 - Prima inquadrare una scritta al centro e appoggiare il telefono; Impostazioni → Informazioni fotocamera → Camera Self-Test → Avvia e salva ZIP.
 - Verificare progressione, numero di coppie, risoluzione (o fallback), report e ritagli PNG, condivisione volontaria. Comparare baseline iniziale/finale, modo ISP effettivo, esposizione e fuoco; non interpretare proxy come dettaglio ottico assoluto.
 - Provare Chiudi / annulla durante acquisizione, pausa/ripresa, sensore frontale fixed-focus, rifiuto sessione; verificare ripristino preview, nessun file pending/orfano, preferenze immutate.
+
+## RC8 — AF, ISP, movimento
+- Dettaglio 12 MP, 4 frame, SR OFF, blocca fuoco ON, preferisci driver ON, riuso continuo OFF. HQ edge OFF, poi Adattiva (unica variazione). Ripetere vicino/lontano e luce stabile; benchmark Standard, Completo per replay.
+- Self-Test: controllare `af_auto_recovered` dopo manuale, `focusRecovery`, comparabilità e ripristino preview.
+- Notte: opzione mosso OFF/ON, scena statica/movimento, cap e frame manuali. Verificare preferenze salvate, reset, frontali, lifecycle e termica.

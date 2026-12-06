@@ -61,7 +61,8 @@ final class CameraSelfTest implements AutoCloseable {
         if(Boolean.TRUE.equals(chars.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE)))set(b,CaptureRequest.CONTROL_AE_LOCK,true);if(Boolean.TRUE.equals(chars.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE)))set(b,CaptureRequest.CONTROL_AWB_LOCK,true);session.setRepeatingRequest(b.build(),warmCallback,handler);Thread.sleep(300);session.stopRepeating(); // all stills use same locks; actual values checked below
         CompletableFuture<Void> barrier=new CompletableFuture<>();handler.post(()->barrier.complete(null));await(barrier,1000);
     }
-    private static JSONObject metrics(int[] a,int n)throws JSONException{SelfTestMetrics.Result m=SelfTestMetrics.measure(a,n,n);return new JSONObject().put("meanY",m.mean).put("gradient",m.gradient).put("focusProxy",m.focus).put("clippedFraction",m.clipped);}
+    private static Object finiteOrNull(double v){return Double.isFinite(v)?v:JSONObject.NULL;}
+    private static JSONObject metrics(int[] a,int n)throws JSONException{SelfTestMetrics.Result m=SelfTestMetrics.measure(a,n,n);return new JSONObject().put("meanY",m.mean).put("gradient",m.gradient).put("focusProxy",m.focus).put("clippedFraction",m.clipped).put("flatResidualProxy",finiteOrNull(SelfTestMetrics.flatResidual(a,n,n)));}
     private static void png(ZipOutputStream zip,String name,int[] y,int n)throws IOException{int[] pixels=new int[y.length];for(int i=0;i<y.length;i++)pixels[i]=0xff000000|y[i]*0x010101;Bitmap b=Bitmap.createBitmap(pixels,n,n,Bitmap.Config.ARGB_8888);try{zip.putNextEntry(new ZipEntry(name));if(!b.compress(Bitmap.CompressFormat.PNG,100,zip))throw new IOException("PNG non scritto");zip.closeEntry();}finally{b.recycle();}}
     private JSONObject shot(ZipOutputStream zip,String name,int noise,int edge,JSONObject base)throws Exception{
         check();ys.clear();js.clear();CaptureRequest.Builder b=request(CameraDevice.TEMPLATE_STILL_CAPTURE,true);set(b,CaptureRequest.JPEG_ORIENTATION,0);set(b,CaptureRequest.JPEG_QUALITY,(byte)96);if(YuvPacking.contains(chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES),noise))set(b,CaptureRequest.NOISE_REDUCTION_MODE,noise);if(YuvPacking.contains(chars.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES),edge))set(b,CaptureRequest.EDGE_MODE,edge);if(Boolean.TRUE.equals(chars.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE)))set(b,CaptureRequest.CONTROL_AE_LOCK,true);if(Boolean.TRUE.equals(chars.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE)))set(b,CaptureRequest.CONTROL_AWB_LOCK,true);
@@ -74,7 +75,7 @@ final class CameraSelfTest implements AutoCloseable {
         }finally{collect=false;ys.clear();js.clear();}
     }
     JSONObject run(ZipOutputStream zip,Consumer<String> progress)throws Exception{
-        JSONObject report=new JSONObject().put("version","1.0.0-rc7").put("cameraId",id).put("hardware",HardwareIntelligence.describe(manager,id,chars)).put("method","same-request YUV/JPEG, center crop, grayscale; not CTS certification; no geometric registration or vendor writes");JSONArray rows=new JSONArray();report.put("tests",rows);open();Size first=choose(12_000_000);if(first==null)throw new IOException("Nessuna risoluzione YUV/JPEG comune");try{configure(first);}catch(Exception e){check();closeStreams();Size small=choose(2_100_000);if(small==null||small.equals(first))throw e;report.put("fallbackReason",String.valueOf(e.getMessage()));configure(small);}report.put("size",size.toString()).put("roi",roi);warm();
+        JSONObject report=new JSONObject().put("version","1.0.0-rc8").put("cameraId",id).put("hardware",HardwareIntelligence.describe(manager,id,chars)).put("method","same-request YUV/JPEG, center crop, grayscale; not CTS certification; no geometric registration or vendor writes");JSONArray rows=new JSONArray();report.put("tests",rows);open();Size first=choose(12_000_000);if(first==null)throw new IOException("Nessuna risoluzione YUV/JPEG comune");try{configure(first);}catch(Exception e){check();closeStreams();Size small=choose(2_100_000);if(small==null||small.equals(first))throw e;report.put("fallbackReason",String.valueOf(e.getMessage()));configure(small);}report.put("size",size.toString()).put("roi",roi);warm();
         int[] nr=chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES),ed=chars.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES);int baseline=YuvPacking.contains(nr,2)?2:YuvPacking.contains(nr,1)?1:nr!=null&&nr.length>0?nr[0]:-1,edge=YuvPacking.contains(ed,0)?0:YuvPacking.contains(ed,1)?1:ed!=null&&ed.length>0?ed[0]:-1;
         List<int[]> plan=new ArrayList<>();plan.add(new int[]{baseline,edge});for(int n:new int[]{0,1,3,2})if(n!=baseline&&YuvPacking.contains(nr,n))plan.add(new int[]{n,edge});for(int e:new int[]{1,2})if(e!=edge&&YuvPacking.contains(ed,e))plan.add(new int[]{baseline,e});plan.add(new int[]{baseline,edge});JSONObject base=null;int i=0;
         for(int[] test:plan){check();String name=String.format(Locale.US,"%02d_nr%d_edge%d",++i,test[0],test[1]);progress.accept("Prova "+i+" / "+plan.size());JSONObject row;try{row=shot(zip,name,test[0],test[1],base);if(base==null)base=row;}catch(Exception e){check();row=new JSONObject().put("test",name).put("error",String.valueOf(e.getMessage()));rows.put(row);break;}rows.put(row);}
@@ -89,6 +90,20 @@ final class CameraSelfTest implements AutoCloseable {
                 }catch(Exception e){check();focusNote="manual_comparison_failed: "+String.valueOf(e.getMessage());}
             }
         }
+        String recovery="not_attempted";
+        if(manualFocus!=null){manualFocus=null;progress.accept("Ripristino autofocus e verifica");try{
+            CaptureRequest.Builder b=request(CameraDevice.TEMPLATE_PREVIEW,false);Object tag=new Object();b.setTag(tag);
+            if(Boolean.TRUE.equals(chars.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE)))set(b,CaptureRequest.CONTROL_AE_LOCK,true);
+            if(Boolean.TRUE.equals(chars.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE)))set(b,CaptureRequest.CONTROL_AWB_LOCK,true);
+            set(b,CaptureRequest.CONTROL_AF_TRIGGER,CameraMetadata.CONTROL_AF_TRIGGER_CANCEL);session.capture(b.build(),warmCallback,handler);
+            set(b,CaptureRequest.CONTROL_AF_TRIGGER,CameraMetadata.CONTROL_AF_TRIGGER_START);session.capture(b.build(),warmCallback,handler);
+            set(b,CaptureRequest.CONTROL_AF_TRIGGER,CameraMetadata.CONTROL_AF_TRIGGER_IDLE);latest=null;session.setRepeatingRequest(b.build(),warmCallback,handler);
+            long deadline=SystemClock.elapsedRealtime()+3000,seen=-1;int count=0;
+            while(SystemClock.elapsedRealtime()<deadline){check();TotalCaptureResult t=latest;if(t!=null&&t.getRequest().getTag()==tag&&t.getFrameNumber()!=seen){seen=t.getFrameNumber();boolean ok=Objects.equals(t.get(CaptureResult.CONTROL_AF_STATE),CameraMetadata.CONTROL_AF_STATE_FOCUSED_LOCKED)&&Objects.equals(t.get(CaptureResult.CONTROL_AF_MODE),CameraMetadata.CONTROL_AF_MODE_AUTO)&&Objects.equals(t.get(CaptureResult.LENS_STATE),CameraMetadata.LENS_STATE_STATIONARY);count=ok?count+1:0;if(count>=2)break;}Thread.sleep(25);}
+            session.stopRepeating();recovery=count>=2?"relocked_metadata":"relock_unconfirmed";
+            if(count>=2)rows.put(shot(zip,"af_auto_recovered",baseline,edge,last));
+        }catch(Exception e){check();recovery="relock_failed: "+String.valueOf(e.getMessage());}}
+        report.put("focusRecovery",recovery);
         report.put("focusComparison",focusNote);
         report.put("completedPairs",(int)java.util.stream.IntStream.range(0,rows.length()).filter(k->!rows.optJSONObject(k).has("error")).count());zip.putNextEntry(new ZipEntry("report.json"));zip.write(report.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));zip.closeEntry();return report;
     }

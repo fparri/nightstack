@@ -32,9 +32,13 @@ final class HardwareIntelligence {
         }return a;
     }
     static boolean samsungA32(){return "samsung".equalsIgnoreCase(Build.MANUFACTURER)&&Objects.toString(Build.MODEL,"").toUpperCase(Locale.ROOT).startsWith("SM-A326");}
+    /** Capability hint, not an identification of a particular SoC or phone. */
+    static boolean mediaTekTags(CameraCharacteristics c){
+        try{List<CaptureRequest.Key<?>> keys=c.getAvailableCaptureRequestKeys();if(keys!=null)for(CaptureRequest.Key<?> k:keys)if(k.getName().startsWith("com.mediatek."))return true;}catch(RuntimeException ignored){}return false;
+    }
     static JSONObject describe(CameraManager manager,String id,CameraCharacteristics c){
         JSONObject j=new JSONObject();try{
-            j.put("manufacturer",Build.MANUFACTURER).put("model",Build.MODEL).put("sdk",Build.VERSION.SDK_INT).put("a32Family",samsungA32()).put("id",id);
+            j.put("manufacturer",Build.MANUFACTURER).put("model",Build.MODEL).put("sdk",Build.VERSION.SDK_INT).put("a32Family",samsungA32()).put("mediatekRequestTags",mediaTekTags(c)).put("id",id);
             j.put("hardwareLevel",c.get(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL));j.put("facing",c.get(CameraCharacteristics.LENS_FACING));j.put("physicalIds",new JSONArray(c.getPhysicalCameraIds()));
             j.put("capabilities",array(c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES))).put("noiseModes",array(c.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES))).put("edgeModes",array(c.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES))).put("afModes",array(c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES))).put("antiBandingModes",array(c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_ANTIBANDING_MODES))).put("faceModes",array(c.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)));
             Camera2Burst.put(j,"exposureRange",Objects.toString(c.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE),null));Camera2Burst.put(j,"isoRange",Objects.toString(c.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE),null));Camera2Burst.put(j,"minimumFocusDiopters",c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE));Camera2Burst.put(j,"timestampSource",c.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE));Camera2Burst.put(j,"focusCalibration",c.get(CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION));

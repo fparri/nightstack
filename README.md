@@ -1,8 +1,17 @@
-# NightStack 1.0.0-rc7 — Camera Self-Test & Continuity
+# NightStack 1.0.0-rc8 — Adaptive Focus & ISP
 
 Fotografia computazionale Android offline, Camera2 esclusiva, nessuna libreria runtime esterna. Java 17 / C++17 / JNI, API 29+; compile/target 36. Candidata alla 1.0, non release stabile certificata. Mantiene applicationId e firma delle versioni precedenti.
 
-## RC7: Camera Self-Test & Continuity
+## RC8: Adaptive Focus & ISP
+
+- Blocco AF driver preferito: sui dispositivi non completamente calibrati è protetto anche con preferenza OFF, nessun handoff automatico a distanza manuale, né scansione/riuso manuale. Verifica metadati prima e durante raffica; scarto contraddittori solo se sufficienti confermati e non HDR, altrimenti nota di compatibilità. Default preferenza ON per nuove installazioni/reset; valori salvati preservati.
+- Laboratorio → Nitidezza ISP → Adattiva · prova Dettaglio (opt-in): FAST se Dettaglio senza SR, vendor MediaTek dichiarati, calibrazione non completa e modalità supportata; altrimenti OFF se disponibile. Riduce sharpening software del 30% solo con FAST confermato su tutti i frame e profilo non Manuale. HQ denoise e edge OFF rimangono default, gli override precedenti invariati. Non ancora validato in raffica sul telefono.
+- Laboratorio → Notte · limita mosso da anteprima (prova), OFF. Due preview a breve distanza, proxy differenza luma compensata, cap 60 ms in Notte manuale se movimento apparente elevato. Non separa moto soggetto/telefono/luce, non modifica numero frame.
+- Self-Test: verifica AF dopo ripristino automatico, indicatore residuo locale, capability hint MediaTek indipendente da Build.MODEL. Nessuna scrittura vendor; nessun remosaic attivo.
+- Ottimizzazioni esatte NV21 regionale e riuso luma riferimento nello sviluppo in frequenza; nessun nuovo algoritmo di fusione o SR. Replay reale 4 NV21 12 MP identico RC7. Prestazioni ARM e qualità nuova acquisizione da misurare.
+- Master prompt consolidato e autosufficiente, non append-only. VersionCode 32.
+
+## RC7: Camera Self-Test & Continuity (storico)
 
 - Nuova diagnostica volontaria: Impostazioni → Informazioni fotocamera → Camera Self-Test · ISP e YUV/JPEG. Inquadrare scritte e texture al centro prima di aprirla, appoggiare il telefono e mantenere luce/distanza. Avvia e salva ZIP: sessione isolata con anteprima sospesa, coppie YUV/JPEG associate per timestamp, risoluzione comune fino a 12 MP; fallback di configurazione fino a 2,1 MP. Test NR ed EDGE dichiarati, baseline ripetuta, AE/AWB lock se disponibili, metadati e ritagli luma fino a 512². Confronto condizionale AF bloccato vs AF OFF stessa distanza dopo verifica dei metadati. ZIP in Download/NightStack con report e PNG dei ritagli, non benchmark Completo o JPEG integrali. Condivisione volontaria. Chiudi / annulla, pausa e temperatura severa interrompono il test. Nessuna preferenza modificata.
 - Ispirazione Camera ITS e documentazione stream Camera2: non certificazione ITS, non MTF, non misure di colore, nessun allineamento automatico dei ritagli. La combinazione YUV/JPEG può modificare il percorso ISP; non garantita a 12 MP su LIMITED. Report distingue requested/effective, FULL/LIMITED, confronto espositivo e assestamento; i risultati richiedono scena statica. Nessuna scrittura vendor o attivazione 48 MP.
@@ -51,7 +60,7 @@ I test JVM/JNI x86_64, il test sintetico 12 MP e i replay (storico RC3 e sinteti
 
 ## Compilazione e test
 
-GitHub Actions `.github/workflows/build.yml` usa JDK 17, Gradle 8.13, SDK 36, NDK 28.2.13676358 e CMake 3.22.1; esegue test JVM e JNI, build APK e lint. La firma rimane configurata con `NIGHTSTACK_KEYSTORE_BASE64` e `NIGHTSTACK_KEYSTORE_PASSWORD`; il package `it.nightstack.camera` non cambia. Non caricare chiavi nel repository. `versionCode` 31 (release corrente).
+GitHub Actions `.github/workflows/build.yml` usa JDK 17, Gradle 8.13, SDK 36, NDK 28.2.13676358 e CMake 3.22.1; esegue test JVM e JNI, build APK e lint. La firma rimane configurata con `NIGHTSTACK_KEYSTORE_BASE64` e `NIGHTSTACK_KEYSTORE_PASSWORD`; il package `it.nightstack.camera` non cambia. Non caricare chiavi nel repository. `versionCode` 32 (release corrente).
 
 ```sh
 bash tests/run.sh

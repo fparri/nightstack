@@ -16,6 +16,7 @@ public final class HighResolutionTest {
             for(int rotation:new int[]{0,90,180,270})for(Nv21Source.Range range:Nv21Source.Range.values()){
                 Nv21Source mem=new Nv21Source(data,w,h,rotation,range),disk=new Nv21Source(raw,w,h,rotation,range);
                 for(int[] size:new int[][]{{13,17},{8,5},{51,37},{1,1}}){check(Arrays.equals(mem.preview(size[0],size[1]),disk.preview(size[0],size[1])));check(Arrays.equals(mem.previewY(size[0],size[1]),disk.previewY(size[0],size[1])));}
+                for(int[] roi:new int[][]{{0,0,mem.width(),mem.height()},{1,3,9,7},{mem.width()-5,mem.height()-7,5,7}}){check(Arrays.equals(mem.read(roi[0],roi[1],roi[2],roi[3]),disk.read(roi[0],roi[1],roi[2],roi[3])));check(Arrays.equals(mem.readYuv(roi[0],roi[1],roi[2],roi[3]),disk.readYuv(roi[0],roi[1],roi[2],roi[3])));}
                 int[] rgb=mem.read(0,0,mem.width(),mem.height());try(DataOutputStream out=new DataOutputStream(new FileOutputStream(raster))){for(int v:rgb)out.writeInt(v);}
                 ByteArrayOutputStream old=new ByteArrayOutputStream(),now=new ByteArrayOutputStream();StreamingJpeg.encode(raster,mem.width(),mem.height(),old,96,()->{});StreamingJpeg.encode(disk,now,96,()->{});check(Arrays.equals(old.toByteArray(),now.toByteArray()));
             }

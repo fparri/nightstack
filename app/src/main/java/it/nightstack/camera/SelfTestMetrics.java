@@ -15,6 +15,11 @@ final class SelfTestMetrics {
         for(int j=0;j<h;j++)for(int i=0;i<w;i++){int p=y[j*w+i];sum+=p;if(p<=1||p>=254)clip++;if(i>0){edges+=Math.abs(p-y[j*w+i-1]);n++;}if(j>0){edges+=Math.abs(p-y[(j-1)*w+i]);n++;}}
         return new Result(sum/(double)y.length,edges/(double)n,FocusMetric.score((x,z)->y[z*w+x],w,h,.5,.5),clip/(double)y.length);
     }
+    /** High-frequency proxy on locally flat blocks; not calibrated sensor noise. */
+    static double flatResidual(int[] a,int w,int h){
+        double sum=0;int n=0;for(int y=1;y<h-1;y+=2)for(int x=1;x<w-1;x+=2){int i=y*w+x,l=a[i-1],r=a[i+1],u=a[i-w],d=a[i+w];int lo=Math.min(Math.min(l,r),Math.min(u,d)),hi=Math.max(Math.max(l,r),Math.max(u,d));if(hi-lo<=8){sum+=Math.abs(a[i]-(l+r+u+d)/4.0);n++;}}
+        return n==0?Double.NaN:sum/n;
+    }
     static double mae(int[] a,int[] b){if(a.length==0||a.length!=b.length)throw new IllegalArgumentException("ROI diverse");long sum=0;for(int i=0;i<a.length;i++)sum+=Math.abs(a[i]-b[i]);return sum/(double)a.length;}
     static boolean exposureComparable(Long a,Integer ai,Long b,Integer bi){return a!=null&&b!=null&&ai!=null&&bi!=null&&a>0&&b>0&&ai>0&&bi>0&&Math.abs(Math.log((double)b/a)/Math.log(2))<=.1&&Math.abs(Math.log((double)bi/ai)/Math.log(2))<=.1;}
 }

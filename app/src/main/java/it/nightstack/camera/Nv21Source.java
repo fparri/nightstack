@@ -29,7 +29,11 @@ public final class Nv21Source implements DiskFusion.Source {
         int x1=rawX(x,y),x2=rawX(x+ww-1,y+hh-1),y1=rawY(x,y),y2=rawY(x+ww-1,y+hh-1);
         int l=Math.min(x1,x2)&~1,t=Math.min(y1,y2)&~1,r=(Math.max(x1,x2)+2)&~1,b=(Math.max(y1,y2)+2)&~1,bw=r-l,bh=b-t;
         byte[] tile=new byte[bw*bh*3/2];try(RandomAccessFile in=new RandomAccessFile(file,"r")){if(in.length()!=length(rw,rh))throw new IOException("NV21 truncated");for(int j=0;j<bh;j++){in.seek((long)(t+j)*rw+l);in.readFully(tile,j*bw,bw);}for(int j=0;j<bh/2;j++){in.seek((long)rw*rh+(long)(t/2+j)*rw+l);in.readFully(tile,bw*bh+j*bw,bw);}}
-        for(int j=0;j<hh;j++)for(int i=0;i<ww;i++){int u=rawX(x+i,y+j)-l,v=rawY(x+i,y+j)-t,k=bw*bh+(v/2)*bw+(u&~1);out[j*ww+i]=yuv?packed(tile,bw,bh,u,v):rgb(tile[v*bw+u]&255,(tile[k+1]&255)-128,(tile[k]&255)-128,range);}return out;
+        final int du=rotation==0?1:rotation==180?-1:0,dv=rotation==90?-1:rotation==270?1:0,uvBase=bw*bh;
+        for(int j=0;j<hh;j++){
+            int u=rawX(x,y+j)-l,v=rawY(x,y+j)-t,pos=j*ww;
+            for(int i=0;i<ww;i++,u+=du,v+=dv){int k=uvBase+(v/2)*bw+(u&~1),yy=tile[v*bw+u]&255,cb=tile[k+1]&255,cr=tile[k]&255;out[pos+i]=yuv?(yy<<16|cb<<8|cr):rgb(yy,cb-128,cr-128,range);}
+        }return out;
     }
     // Packed Y,U,V transport for the existing channel-independent warp, no RGB conversion.
     private static int packed(byte[] a,int w,int h,int x,int y){int k=w*h+(y/2)*w+(x&~1);return (a[y*w+x]&255)<<16|(a[k+1]&255)<<8|(a[k]&255);}

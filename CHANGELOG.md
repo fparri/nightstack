@@ -1,5 +1,13 @@
 # Changelog NightStack
 
+## 1.0.0-rc8 – Adaptive Focus & ISP
+
+- AF driver protetto per calibrazione non completa, stato per frame e fallback coerente, riuso/scansione manuali limitati; preferenza ON per nuove installazioni/reset.
+- Edge adattiva opt-in Dettaglio senza SR su capacità MediaTek, coordinamento software condizionale; motion proxy Notte opt-in, nessuna modifica dei conteggi.
+- Self-Test ripristino AF, flat residual proxy, inventario MediaTek indipendente dalla ROM.
+- Ottimizzazioni esatte conversione regionale e luma riferimento, replay 12 MP identico; nessuna accelerazione ARM dichiarata. Master prompt consolidato; VersionCode 32.
+
+
 ## 1.0.0-rc7 – Camera Self-Test & Continuity
 
 - Camera Self-Test opt-in: coppie JPEG/YUV stessa request e timestamp, fallback di configurazione, test ISP e confronto AF condizionale, metriche/PNG luma, ZIP locale. Nessuna scrittura vendor, default e kernel invariati.

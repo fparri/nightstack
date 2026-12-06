@@ -6,8 +6,8 @@ import java.util.ArrayList;
 /** One burst: immutable capture choices, runtime measurements and owned cache files. */
 final class CaptureSession {
         String cameraId="0",portraitNote="";
-        boolean maximumResolution, adaptiveFocus, antiFlicker, faceAware, separateIo,separateIoUsed;
-        boolean preserveAf; int ispEdge=0,requestedEdge=-1; String focusSettleNote="not_requested"; long focusSettleMs; org.json.JSONObject vendorRequestDefaults=new org.json.JSONObject();
+        boolean maximumResolution, adaptiveFocus, antiFlicker, faceAware, separateIo,separateIoUsed; double previewMotion=Double.NaN; boolean motionMetering; int motionCeilingMs;
+        boolean preserveAf; int afConfirmedFrames,afUnconfirmedFrames,afUnknownFrames,softwareSharpBeforeIsp=-1; int ispEdge=0,requestedEdge=-1; String focusSettleNote="not_requested"; long focusSettleMs; org.json.JSONObject vendorRequestDefaults=new org.json.JSONObject();
         int ispNoise=0,sceneFlicker=-1,faceCount=-1,requestedNoise=-1;
         String antiFlickerNote="not_requested",focusReuseNote="not_requested",thermalNote="normal";
         long warmupNanos, imageWriteNanos; int imageWrites; volatile int captureProgress;
