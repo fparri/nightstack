@@ -28,6 +28,8 @@ jobs:
         run: NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh
       - name: Build release APK
         run: gradle --no-daemon :app:assembleRelease
+      - name: Android lint
+        run: gradle --no-daemon :app:lintRelease
       - name: Sign and verify release APK
         id: sign
         if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
@@ -49,29 +51,27 @@ jobs:
           TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0"
           mkdir -p dist
           "$TOOLS/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/nightstack-aligned.apk"
-          "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias nightstack --ks-pass env:KS_PASS --key-pass env:KS_PASS --out dist/NightStack-1.0.0-rc3-release.apk "$RUNNER_TEMP/nightstack-aligned.apk"
-          "$TOOLS/apksigner" verify --verbose --print-certs dist/NightStack-1.0.0-rc3-release.apk
-          "$TOOLS/zipalign" -c -P 16 4 dist/NightStack-1.0.0-rc3-release.apk
-          (cd dist && sha256sum NightStack-1.0.0-rc3-release.apk > SHA256SUMS.txt)
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias nightstack --ks-pass env:KS_PASS --key-pass env:KS_PASS --out dist/NightStack-1.0.0-rc5-release.apk "$RUNNER_TEMP/nightstack-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs dist/NightStack-1.0.0-rc5-release.apk
+          "$TOOLS/zipalign" -c -P 16 4 dist/NightStack-1.0.0-rc5-release.apk
+          (cd dist && sha256sum NightStack-1.0.0-rc5-release.apk > SHA256SUMS.txt)
           echo 'signed=true' >> "$GITHUB_OUTPUT"
       - name: Signed release APK
         if: steps.sign.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: NightStack-1.0.0-rc3-release-signed
+          name: NightStack-1.0.0-rc5-release-signed
           path: |
-            dist/NightStack-1.0.0-rc3-release.apk
+            dist/NightStack-1.0.0-rc5-release.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
       - name: Unsigned release APK (not installable)
         if: steps.sign.outputs.signed != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: NightStack-1.0.0-rc3-release-UNSIGNED
+          name: NightStack-1.0.0-rc5-release-UNSIGNED
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
-      - name: Android lint
-        run: gradle --no-daemon :app:lintRelease
       - name: Lint report
         if: always()
         uses: actions/upload-artifact@v4

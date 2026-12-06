@@ -1,4 +1,4 @@
-# Collaudo UI / Camera2 — 1.0.0-rc3
+# Collaudo UI / Camera2 — 1.0.0-rc5
 
 - Prima apertura con permessi, anteprima orientata correttamente, rotazione, sospensione e ritorno, scatti consecutivi, annullamento.
 - Auto / Notte / HDR / Ritratto dalla barra; Altro → Dettaglio / Anti-rumore. Apertura impostazioni e salvataggio preferenze. Icone, aree touch, lettura stato e progressi.
@@ -12,3 +12,12 @@
 Checklist da eseguire sul dispositivo; nessuna casella dichiarata collaudata su Android.
 
 - Auto: luce uniforme senza clipping per Fast Auto; scena con sole localizzato per Auto HDR. Confrontare tempi con benchmark Leggero e Standard, senza cambiare scena/risoluzione.
+
+- RC4: verificare `focusProbes` (durata, timeout, posizioni, selezione/conferma) in luce scarsa, stabile e a mano libera. Confrontare con RC3 stessa scena: scan 7 s + riserva 1,5 s, solo attese software; osservare durata complessiva, eventuale perdita di candidati e nitidezza.
+- Replay RC4: mantenere i nomi delle parti originali; verificare checksum, rifiuto di parti duplicate e policy HDR Java/nativa; non cancellare originali.
+
+## RC5 — hardware e laboratorio
+- Informazioni fotocamera: Rileva e copia inventario; verificare tutti gli ID, presenza/assenza Extensions e Maximum Resolution, ritorno alla schermata normale.
+- In Dettaglio, selezionare una risoluzione Maximum Resolution solo se visibile; impostare 1×, 4 frame e cache sufficiente; se driver rifiuta, messaggio e ritorno ad Auto per il prossimo scatto. Nessun cambio automatico di risoluzione mentre si fotografa.
+- Verificare progressione da frame associati e successiva progressione fusione; annullamento durante acquisizione e salvataggio.
+- Confrontare ciascun esperimento con tutti gli altri disattivati; Ripristina riporta al default (lista max visibile, altri OFF, ISP HQ). Salvare benchmark Standard/Completo e JPG reali.

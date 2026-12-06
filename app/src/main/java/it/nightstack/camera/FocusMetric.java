@@ -3,6 +3,8 @@ package it.nightstack.camera;
 /** Noise-resistant focus comparison on equal-exposure luma samples. No Android dependency. */
 public final class FocusMetric {
     private FocusMetric(){}
+    /** Remaining monotonic wait budget, capped per poll. */
+    static long remainingMs(long deadline,long now,long cap){return Math.max(0,Math.min(cap,deadline-now));}
     public interface Luma { int at(int x,int y); }
     public static double score(Luma l,int w,int h,double cx,double cy){
         if(w<32||h<32)return 0;

@@ -1,5 +1,20 @@
 # Changelog NightStack
 
+## 1.0.0-rc5 – Hardware & Capture Intelligence
+
+- Inventario Camera2 in UI/benchmark; stream standard/Maximum Resolution, JPEG/RAW, Extensions, tag Samsung in sola lettura e metadati effettivi.
+- Acquisizione YUV Maximum Resolution esclusiva in Dettaglio, selezione esplicita, sessione separata API 31+, cache e ritorno ad Auto al fallimento. Nessun JPEG OEM/RAW/Extensions acquisito in RC5.
+- Miniature NV21 da righe, JPEG di riferimento >12 MP a bande, parità testata; range automatico FULL documentato senza calibrazione piattaforma per tali risoluzioni.
+- Laboratorio: riuso AF, anti-flicker manuale, esposizione Notte sensibile ai volti, confronto denoise ISP, worker I/O separato; OFF di default. Anti-banding AE AUTO supportato richiesto; termica limita lavoro opzionale, progressi da frame reali.
+- VersionCode 29, identità/firma/SDK invariati. Nessun codice proprietario; algoritmi di sviluppo fotografico e modalità originali conservati. Validazione Android/48 MP sul telefono ancora aperta.
+
+## 1.0.0-rc4 – Reliability & Replay
+
+- AF computazionale: budget condiviso 8,5 s per attese software, 1,5 s riservati alla conferma; polling limitato al residuo, timeout e durata nel report, ripristino trigger su esito negativo. Non limite fisico della HAL.
+- Replay: rifiuto duplicati, manifest richiesto per multipart dichiarato, calibrazione legacy verificata e policy HDR da report; compatibilità legacy senza manifest.
+- GitHub Actions: lint precede firma e caricamento APK. VersionCode 28; identità, firma, Camera2 esclusiva, zero-libs e algoritmi fotografici invariati.
+- Test e limiti in TEST_RESULTS.txt; collaudo Android e replay reale ancora necessari.
+
 ## 1.0.0-rc3 – Performance & Refinement
 
 - Piramide HDR: cache luminanza e indici, bande parallele per costruzione/accumulo. Stesse regole e aritmetica RC2. Kernel HDR scalare ancora sperimentale, OFF di default: non accelerato nei microbenchmark desktop.

@@ -5,7 +5,12 @@ import java.util.ArrayList;
 
 /** One burst: immutable capture choices, runtime measurements and owned cache files. */
 final class CaptureSession {
-        String cameraId="0",portraitNote="";float zoom=1,portraitX=.5f,portraitY=.38f,portraitRx=.27f,portraitRy=.43f;boolean portraitTapped,fastAuto;long portraitNanos;int portraitStrength=55;
+        String cameraId="0",portraitNote="";
+        boolean maximumResolution, adaptiveFocus, antiFlicker, faceAware, separateIo,separateIoUsed;
+        int ispNoise=0,sceneFlicker=-1,faceCount=-1,requestedNoise=-1;
+        String antiFlickerNote="not_requested",focusReuseNote="not_requested",thermalNote="normal";
+        long warmupNanos, imageWriteNanos; int imageWrites; volatile int captureProgress;
+        org.json.JSONObject hardware=new org.json.JSONObject();float zoom=1,portraitX=.5f,portraitY=.38f,portraitRx=.27f,portraitRy=.43f;boolean portraitTapped,fastAuto;long portraitNanos;int portraitStrength=55;
         int total;int plannedFrames,rotation,maxPixels;boolean adaptiveStop;String stopReason="planned_count"; final Fusion.Mode mode; Fusion.Mode requestedMode; int lookProfile=ParetoPolicy.MANUAL;
         boolean camera2,persistentPreview,mixedAnchors; final java.util.ArrayList<File> anchorFiles=new java.util.ArrayList<>(); final org.json.JSONArray focusProbes=new org.json.JSONArray(); final org.json.JSONArray anchorMetadata=new org.json.JSONArray(); String anchorReason="not_requested", previewRestoreError="", previewNote=""; boolean nativeYuvRequested,adaptiveSpatialRequested; String camera2Plan="",camera2Focus="",camera2Awb="",fallbackReason=""; long camera2BurstNanos; int camera2Rejected,camera2Dropped,camera2LostBuffers;boolean forceAuto; final org.json.JSONArray camera2Metadata=new org.json.JSONArray(),camera2AllMetadata=new org.json.JSONArray();
         boolean rapid; Nv21Source.Range nvRange=Nv21Source.Range.FULL; String nvRangeReason="not_applicable"; int nvRangeMode; String driverParameters="",driverScene="";

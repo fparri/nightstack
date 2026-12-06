@@ -1,6 +1,5 @@
 package it.nightstack.camera;
 import java.io.*;
-import java.nio.file.Files;
 /** NV21 direct input from repacked Camera2 planes. BT.601 selectable-range YUV to RGB, without JPEG in fusion. */
 public final class Nv21Source implements DiskFusion.Source {
     public enum Range { FULL, LIMITED }
@@ -15,7 +14,6 @@ public final class Nv21Source implements DiskFusion.Source {
     private Nv21Source(byte[] bytes,File f,int rw,int rh,int rotation,Range range){this.range=java.util.Objects.requireNonNull(range);if(rw<2||rh<2||rw%2!=0||rh%2!=0||rotation%90!=0)throw new IllegalArgumentException("NV21 layout");this.file=f;this.data=bytes;this.rw=rw;this.rh=rh;this.rotation=Math.floorMod(rotation,360);boolean swap=this.rotation%180!=0;w=swap?rh:rw;h=swap?rw:rh;}
     private static long length(int w,int h){return (long)w*h*3/2;}
     public int width(){return w;}public int height(){return h;}
-    private byte[] bytes()throws IOException{byte[] b=data!=null?data:Files.readAllBytes(file.toPath());if(b.length!=length(rw,rh))throw new IOException("NV21 truncated");return b;}
     private static int clip(int v){return Math.max(0,Math.min(255,v));}
     private int pixel(byte[] b,int x,int y){int a=x,c=y;switch(rotation){case 90:a=y;c=rh-1-x;break;case 180:a=rw-1-x;c=rh-1-y;break;case 270:a=rw-1-y;c=x;break;}int i=rw*rh+(c/2)*rw+(a&~1);int yy=b[c*rw+a]&255,v=(b[i]&255)-128,u=(b[i+1]&255)-128;return rgb(yy,u,v,range);}
     static int rgb(int y,int u,int v,Range range){int r,g,b;if(range==Range.FULL){r=clip(y+((359*v+128)>>8));g=clip(y+((-88*u-183*v+128)>>8));b=clip(y+((454*u+128)>>8));}else{int yy=Math.max(0,y-16);r=clip((298*yy+409*v+128)>>8);g=clip((298*yy-100*u-208*v+128)>>8);b=clip((298*yy+516*u+128)>>8);}return 0xff000000|r<<16|g<<8|b;}
@@ -35,8 +33,24 @@ public final class Nv21Source implements DiskFusion.Source {
     }
     // Packed Y,U,V transport for the existing channel-independent warp, no RGB conversion.
     private static int packed(byte[] a,int w,int h,int x,int y){int k=w*h+(y/2)*w+(x&~1);return (a[y*w+x]&255)<<16|(a[k+1]&255)<<8|(a[k]&255);}
-    int[] previewY(int ww,int hh)throws IOException{byte[] b=bytes();int[] out=new int[ww*hh];for(int j=0;j<hh;j++)for(int i=0;i<ww;i++){int x=Math.min(w-1,(int)((i+.5)*w/ww)),y=Math.min(h-1,(int)((j+.5)*h/hh));int z=b[rawY(x,y)*rw+rawX(x,y)]&255;out[j*ww+i]=z*0x010101;}return out;}
+    int[] previewY(int ww,int hh)throws IOException{return sampledPreview(ww,hh,true);}
     private int rawX(int x,int y){return switch(rotation){case 90->y;case 180->rw-1-x;case 270->rw-1-y;default->x;};}
     private int rawY(int x,int y){return switch(rotation){case 90->rh-1-x;case 180->rh-1-y;case 270->x;default->y;};}
-    public int[] preview(int ww,int hh)throws IOException{byte[] b=bytes();int[] out=new int[ww*hh];for(int j=0;j<hh;j++)for(int i=0;i<ww;i++)out[j*ww+i]=pixel(b,Math.min(w-1,(int)((i+.5)*w/ww)),Math.min(h-1,(int)((j+.5)*h/hh)));return out;}
+    public int[] preview(int ww,int hh)throws IOException{return sampledPreview(ww,hh,false);}
+    private static int sample(int index,int source,int target){return Math.min(source-1,(int)((index+.5)*source/target));}
+    /** Same nearest-neighbour coordinates as the old full-buffer preview. File sources need only two raw rows. */
+    private int[] sampledPreview(int ww,int hh,boolean yOnly)throws IOException{
+        if(ww<=0||hh<=0)throw new IllegalArgumentException("Preview size");int[] out=new int[Math.multiplyExact(ww,hh)];
+        if(data!=null){for(int j=0;j<hh;j++)for(int i=0;i<ww;i++){int x=sample(i,w,ww),y=sample(j,h,hh);out[j*ww+i]=yOnly?(data[rawY(x,y)*rw+rawX(x,y)]&255)*0x010101:pixel(data,x,y);}return out;}
+        boolean swap=rotation%180!=0;int outer=swap?ww:hh,inner=swap?hh:ww;byte[] yRow=new byte[rw],vu=yOnly?null:new byte[rw];int previousY=-1,previousUv=-1;
+        try(RandomAccessFile in=new RandomAccessFile(file,"r")){
+            if(in.length()!=length(rw,rh))throw new IOException("NV21 truncated");
+            for(int o=0;o<outer;o++){
+                int sy=swap?rawY(sample(o,w,ww),0):rawY(0,sample(o,h,hh));
+                if(sy!=previousY){in.seek((long)sy*rw);in.readFully(yRow);previousY=sy;}
+                if(!yOnly&&sy/2!=previousUv){in.seek((long)rw*rh+(long)(sy/2)*rw);in.readFully(vu);previousUv=sy/2;}
+                for(int k=0;k<inner;k++){int i=swap?o:k,j=swap?k:o,x=rawX(sample(i,w,ww),sample(j,h,hh)),yy=yRow[x]&255;int c=x&~1;out[j*ww+i]=yOnly?yy*0x010101:rgb(yy,(vu[c+1]&255)-128,(vu[c]&255)-128,range);}
+            }
+        }return out;
+    }
 }
