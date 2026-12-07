@@ -1,5 +1,9 @@
 # Changelog NightStack
 
+## 1.0.0-rc11.1 — Hotfix build
+
+- VersionCode 36. Gestione della CameraAccessException nei callback Extension; causa di cleanup preservata e chiusura tardiva registrata. Motore fotografico invariato. Build Android da verificare in CI.
+
 ## 1.0.0-rc11 – Adaptive Capture & Chroma
 
 - VersionCode 35, layout adattivo con scatto fisso e Altro separato, classe 12 MP +5% e fallback Self-Test a risoluzioni inferiori, budget invariati.

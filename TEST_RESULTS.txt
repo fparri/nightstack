@@ -1,3 +1,11 @@
+NightStack 1.0.0-rc11.1 — Hotfix build (VersionCode 36)
+
+Risultati RC11 riportati sotto come storico, non come nuove verifiche Android.
+Build RC11 su GitHub Actions: CMake OK per quattro ABI, javac FAIL per due CameraAccessException non gestite. Hotfix applicato; build Android completa non disponibile localmente.
+PASS: javac 17 e test dei callback estratti dal sorgente con test double CameraExtensionSession (firma close throws CameraAccessException): configurazione riuscita, chiusura tardiva con eccezione, configurazione rifiutata con/senza eccezione di cleanup. Non è compilazione con android.jar.
+PASS: tools/check_release.py (1.0.0-rc11.1 / 36).
+Suite fotografica RC11 non rieseguita: sorgenti del motore Java/C++ invariati.
+
 NightStack 1.0.0-rc11 — Adaptive Capture & Chroma (VersionCode 35)
 Ciclo 2026-12-07; baseline RC10 Research Complete (CRC ZIP verificato). Modifiche indipendenti e audit Photon.
 PASS: NIGHTSTACK_NATIVE_TEST=1 bash tests/run.sh, exit 0 dopo integrazione cromatica. JVM/JNI x86_64, regressioni e parità Java/C++; nuova suite RC11: cap 12.6M/strict budget, XYZ integrazione con gap/coverage/ring wrap, CNR 2 metodi, zero/costante/bordo isoluminante/cancel/core tile e finish branch, copia opzioni.

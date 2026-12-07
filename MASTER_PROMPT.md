@@ -1,7 +1,9 @@
 # MASTER PROMPT — NIGHTSTACK
 
-Baseline: 1.0.0-rc11
-VersionCode: 35
+Baseline: 1.0.0-rc11.1
+VersionCode: 36
+
+Hotfix RC11.1: gestisce CameraAccessException in entrambi i callback CameraExtensionSession, registra chiusura tardiva e conserva la causa di cleanup in onConfigureFailed; nessuna modifica algoritmica. Build Android da confermare in CI.
 Release: Adaptive Capture & Chroma (release candidate, non stabile)
 
 ## 1. Mandato e continuità
@@ -76,4 +78,4 @@ Comandi: `bash tests/run.sh`; `NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=ni
 
 Gate 1.0 dettagliati in docs/RELEASE_GATE.md: JVM/JNI, replay reale Notte 8 YUV 12 MP heap128, build/lint/firma, sei modalità e UI/lifecycle/AF/HDR/Ritratto, prestazioni/termica/cache/ZIP/Self-Test. RC11 Android aperto. Prove prioritarie: Dettaglio 12 MP 4 frame HQ Adattiva, SR OFF, blocco AF ON, riuso OFF, benchmark Completo con parti; Standard per timing ripetuto e confronto stock. SR Automatica 8 frame buona luce; Notte proxy OFF/ON statico/mobile. Misure esposizione, clipping, colori, rumore, texture, ghosting, tempi; gradiente non risoluzione ottica.
 
-Consegna ZIP sorgente e APK con nomi tutti minuscoli e trattini (`nightstack-1.0.0-rc11-source.zip`, `nightstack-1.0.0-rc11.apk`); nome app NightStack e applicationId invariati. Versione monotona (≥36 dopo RC11), master e documenti consolidati, modifiche/decisioni/prove/limiti. APK solo se compilato, firmato e verificato. Escludi cache, segreti, artefatti e benchmark personali. Se mancano SDK/dispositivo/input, esegui ciò che è verificabile e dichiara blocchi; non promettere lavoro futuro. Qualità prima della versione. Pacchetto corrente: `nightstack-1.0.0-rc11-source.zip`, VersionCode 35, sorgente modificato; nessun APK in questa consegna.
+Consegna ZIP sorgente e APK con nomi tutti minuscoli e trattini (`nightstack-1.0.0-rc11.1-source.zip`, `nightstack-1.0.0-rc11.1.apk`); nome app NightStack e applicationId invariati. Versione monotona (≥37 dopo RC11.1), master e documenti consolidati, modifiche/decisioni/prove/limiti. APK solo se compilato, firmato e verificato. Escludi cache, segreti, artefatti e benchmark personali. Se mancano SDK/dispositivo/input, esegui ciò che è verificabile e dichiara blocchi; non promettere lavoro futuro. Qualità prima della versione. Pacchetto corrente: `nightstack-1.0.0-rc11.1-source.zip`, VersionCode 35, sorgente modificato; nessun APK in questa consegna.

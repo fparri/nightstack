@@ -1,10 +1,13 @@
-# NightStack 1.0.0-rc11 — Adaptive Capture & Chroma
+# NightStack 1.0.0-rc11.1 — Adaptive Capture & Chroma
 
 Fotografia computazionale Android offline, Camera2 esclusiva, nessuna libreria runtime esterna. Java 17 / C++17 / JNI, API 29+; compile/target 36. Candidata alla 1.0, non release stabile certificata. Mantiene applicationId e firma delle versioni precedenti.
 
+
+Hotfix RC11.1: correzione compilazione callback Camera2 Extensions; build Android da confermare in CI.
+
 ## RC11: Adaptive Capture & Chroma
 
-- VersionCode 35; classe automatica 12 MP con limite 12.600.000 px (4080×3072 ammesso se cache e capacità lo consentono). Self-Test: tentativi distinti classe 12,6/8,4/2,1 MP e report; risoluzioni esplicite immutate.
+- VersionCode 36; classe automatica 12 MP con limite 12.600.000 px (4080×3072 ammesso se cache e capacità lo consentono). Self-Test: tentativi distinti classe 12,6/8,4/2,1 MP e report; risoluzioni esplicite immutate.
 - UI: dimensioni dell'area utile dopo inset/top bar, pannello comandi adattivo, scatto e cambio camera fuori dalla zona scorrevole, Altro fuori dallo scroll orizzontale. Anteprima con proporzioni preservate; collaudo G14 e accessibilità ancora necessario.
 - Informazioni fotocamera → Camera Self-Test → casella «JPEG OEM / HDR / Extensions + AE manuale (prova)»: salva JPEG originali in `oem/` nel ZIP, risultati e rifiuti in `oemJpeg`; sessioni JPEG-only senza preview/warmup, API31+ per Extensions; nessun passaggio automatico alla modalità OEM durante gli scatti ordinari. AE manuale a ISO baseline e tempo baseline/mezzo (≤100 ms), solo capacità e chiavi dichiarate, `manualExposureMatches` confronta metadati con tolleranza preesistente. Test non equivale a qualità controllata o certificazione OEM.
 - Giroscopio XYZ integrato trapezoidalmente su intervalli coperti (radianti, assi dispositivo), `gyroVectorCoverage` e `gyroIntegratedRadDevice` nel benchmark; peso scalare preesistente immutato. Nessuna predizione geometrica/rotazione SO(3) o OIS compensata.

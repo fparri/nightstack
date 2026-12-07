@@ -95,8 +95,18 @@ final class OemJpegProbe {
                         CompletableFuture<CameraExtensionSession> configured=new CompletableFuture<>();CountDownLatch closed=new CountDownLatch(1);CameraExtensionSession session=null;
                         try{
                             device.createExtensionSession(new ExtensionSessionConfiguration(extension,Collections.singletonList(new OutputConfiguration(in.reader.getSurface())),executor,new CameraExtensionSession.StateCallback(){
-                                public void onConfigured(CameraExtensionSession s){if(!configured.complete(s))s.close();}
-                                public void onConfigureFailed(CameraExtensionSession s){s.close();configured.completeExceptionally(new IOException("Sessione Extension rifiutata"));}
+                                @Override public void onConfigured(CameraExtensionSession s){
+                                    if(!configured.complete(s)){
+                                        try{s.close();}
+                                        catch(CameraAccessException e){android.util.Log.w("NightStack","Chiusura Extension tardiva fallita",e);}
+                                    }
+                                }
+                                @Override public void onConfigureFailed(CameraExtensionSession s){
+                                    IOException failure=new IOException("Sessione Extension rifiutata");
+                                    try{s.close();}
+                                    catch(CameraAccessException e){failure.addSuppressed(e);}
+                                    finally{configured.completeExceptionally(failure);}
+                                }
                                 public void onClosed(CameraExtensionSession s){closed.countDown();}
                             }));
                             session=await(configured,8000,check);CaptureRequest.Builder b=device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);b.addTarget(in.reader.getSurface());

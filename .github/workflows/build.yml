@@ -57,31 +57,31 @@ jobs:
           TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0"
           mkdir -p dist
           "$TOOLS/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/nightstack-aligned.apk"
-          "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias nightstack --ks-pass env:KS_PASS --key-pass env:KS_PASS --out dist/nightstack-1.0.0-rc11.apk "$RUNNER_TEMP/nightstack-aligned.apk"
-          "$TOOLS/apksigner" verify --verbose --print-certs dist/nightstack-1.0.0-rc11.apk
-          "$TOOLS/zipalign" -c -P 16 4 dist/nightstack-1.0.0-rc11.apk
-          (cd dist && sha256sum nightstack-1.0.0-rc11.apk > sha256sums.txt)
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias nightstack --ks-pass env:KS_PASS --key-pass env:KS_PASS --out dist/nightstack-1.0.0-rc11.1.apk "$RUNNER_TEMP/nightstack-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs dist/nightstack-1.0.0-rc11.1.apk
+          "$TOOLS/zipalign" -c -P 16 4 dist/nightstack-1.0.0-rc11.1.apk
+          (cd dist && sha256sum nightstack-1.0.0-rc11.1.apk > sha256sums.txt)
           echo 'signed=true' >> "$GITHUB_OUTPUT"
       - name: Signed release APK
         if: steps.sign.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: nightstack-1.0.0-rc11-signed
+          name: nightstack-1.0.0-rc11.1-signed
           path: |
-            dist/nightstack-1.0.0-rc11.apk
+            dist/nightstack-1.0.0-rc11.1.apk
             dist/sha256sums.txt
           if-no-files-found: error
       - name: Name unsigned release APK
         if: steps.sign.outputs.signed != 'true'
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release-unsigned.apk dist/nightstack-1.0.0-rc11-unsigned.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk dist/nightstack-1.0.0-rc11.1-unsigned.apk
       - name: Unsigned release APK (not installable)
         if: steps.sign.outputs.signed != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: nightstack-1.0.0-rc11-unsigned
-          path: dist/nightstack-1.0.0-rc11-unsigned.apk
+          name: nightstack-1.0.0-rc11.1-unsigned
+          path: dist/nightstack-1.0.0-rc11.1-unsigned.apk
           if-no-files-found: error
       - name: Lint report
         if: always()

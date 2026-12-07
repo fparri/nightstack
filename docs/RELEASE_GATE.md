@@ -1,5 +1,5 @@
 # Gate di pubblicazione 1.0.0 stabile
-Stato di questa consegna: **1.0.0-rc11**. Le verifiche desktop non certificano la HAL del dispositivo.
+Stato di questa consegna: **1.0.0-rc11.1**. Le verifiche desktop non certificano la HAL del dispositivo.
 
 | Gate | Criterio | Stato |
 |---|---|---|
