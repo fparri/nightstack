@@ -1,4 +1,4 @@
-# Collaudo UI / Camera2 — 1.0.0-rc8
+# Collaudo UI / Camera2 — 1.0.0-rc10
 
 - Prima apertura con permessi, anteprima orientata correttamente, rotazione, sospensione e ritorno, scatti consecutivi, annullamento.
 - Auto / Notte / HDR / Ritratto dalla barra; Altro → Dettaglio / Anti-rumore. Apertura impostazioni e salvataggio preferenze. Icone, aree touch, lettura stato e progressi.
@@ -38,3 +38,16 @@ Checklist da eseguire sul dispositivo; nessuna casella dichiarata collaudata su 
 - Dettaglio 12 MP, 4 frame, SR OFF, blocca fuoco ON, preferisci driver ON, riuso continuo OFF. HQ edge OFF, poi Adattiva (unica variazione). Ripetere vicino/lontano e luce stabile; benchmark Standard, Completo per replay.
 - Self-Test: controllare `af_auto_recovered` dopo manuale, `focusRecovery`, comparabilità e ripristino preview.
 - Notte: opzione mosso OFF/ON, scena statica/movimento, cap e frame manuali. Verificare preferenze salvate, reset, frontali, lifecycle e termica.
+
+## RC9 — UI professionale, texture, SR, motion
+- Titoli accessibili TalkBack, etichette delle opzioni, testo ingrandito, contrasto, touch target almeno 48dp ove applicabile, nessun clipping con inset e orientamento. Verificare su dispositivo, non dichiarare conformità dal sorgente.
+- Dettaglio 4 frame HQ/Adattiva SR OFF, benchmark Completo per replay; banda multifrequenza OFF inizialmente. Test separato bande ON, non modificare altre impostazioni.
+- SR Automatica 8 frame luce buona, diagnostica `srPilotSupport15`, `srPilotSupport125`, `srPilotSelectedQuarter`, JPEG/fallback.
+- Notte motion opt-in: soggetto piccolo in movimento, scena statica e salto luminosità; `previewMotionFraction`, `previewMotionLocalFraction`, `motionCeilingMs`, metadati reali. Conteggi manuali invariati.
+
+## RC10
+- Laboratorio: espansione sezioni, ripristino esperimenti, preferenze precedenti conservate, font grandi/TalkBack.
+- OIS A33: driver/ON/OFF, telemetria separata; verificare richiesto/reale, assenza tag e fallback.
+- Miniatura provvisoria: ON/OFF, rotazione, annullamento, pausa, risultato finale e assenza salvataggio provvisorio.
+- Notte 8/12 frame: Termina e salva dopo gruppo valido, richiesta troppo precoce, annullamento distinto, nessuna perdita cache, fallback; confrontare raffica normale.
+- Tutto da verificare fisicamente sui tre telefoni.

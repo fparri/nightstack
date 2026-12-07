@@ -72,6 +72,10 @@ int cubicPixel(const jint* p,int w,int h,double x,double y){
  static const CubicWeights table;const int* wx=table.v[fx];const int* wy=table.v[fy];
  int xs[4]={std::max(0,a-1),a,std::min(w-1,a+1),std::min(w-1,a+2)};
  int ys[4]={std::max(0,b-1)*w,b*w,std::min(h-1,b+1)*w,std::min(h-1,b+2)*w};int rgb=0;
+ // A zero fractional axis has weights {0,256,0,0}: exact 1-D shortcut, same 2-D central clamp.
+ if(fx==0||fy==0){const int* weights=fx==0?wy:wx;int q[4];for(int i=0;i<4;i++)q[i]=fx==0?p[ys[i]+a]:p[b*w+xs[i]];
+ for(int s=0;s<24;s+=8){auto chan=[&](int v){return int((uint32_t(v)>>s)&255);};int total=0;for(int i=0;i<4;i++)total+=weights[i]*chan(q[i]);int p0=chan(p[ys[1]+xs[1]]),p1=chan(p[ys[1]+xs[2]]),p2=chan(p[ys[2]+xs[1]]),p3=chan(p[ys[2]+xs[2]]);rgb|=std::clamp((total+128)>>8,std::min({p0,p1,p2,p3}),std::max({p0,p1,p2,p3}))<<s;}return rgb;}
+
 #if defined(__aarch64__)
  // SIMD across the RGB channels; exact fixed-point arithmetic and central-sample clamp.
  auto channels=[](jint p){uint32x4_t v=vdupq_n_u32(static_cast<uint32_t>(p));const int32_t shifts[4]={0,-8,-16,-24};return vreinterpretq_s32_u32(vandq_u32(vshlq_u32(v,vld1q_s32(shifts)),vdupq_n_u32(255)));};

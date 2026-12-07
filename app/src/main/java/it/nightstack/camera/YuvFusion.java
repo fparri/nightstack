@@ -9,11 +9,12 @@ final class YuvFusion {
     private final NoiseMap noise; private final float[] sigmaU,sigmaV; private final int nx,ny;
     private final int ghost;private final double[] threshold;private final float[] weights;
     YuvFusion(int[] base,int w,int h,int ghost){this(base,w,h,ghost,false);}
-    YuvFusion(int[] base,int w,int h,int ghost,boolean adaptive){
+    YuvFusion(int[] base,int w,int h,int ghost,boolean adaptive){this(base,w,h,ghost,adaptive,gray(base));}
+    YuvFusion(int[] base,int w,int h,int ghost,boolean adaptive,int[] referenceGray){
         if(base.length!=w*h||(w&1)!=0||(h&1)!=0)throw new IllegalArgumentException("even YUV tile");
         this.ref=base;this.w=w;this.h=h;this.ghost=ghost;cw=w/2;ch=h/2;
         ySum=new float[w*h];yWeight=new float[w*h];yWeightSq=adaptive?new float[w*h]:null;uSum=new float[cw*ch];vSum=new float[cw*ch];cWeight=new float[cw*ch];
-        noise=new NoiseMap(gray(base),w,h);nx=(cw+15)/16;ny=(ch+15)/16;sigmaU=new float[nx*ny];sigmaV=new float[nx*ny];
+        if(referenceGray.length!=base.length)throw new IllegalArgumentException("reference luma size");noise=new NoiseMap(referenceGray,w,h);nx=(cw+15)/16;ny=(ch+15)/16;sigmaU=new float[nx*ny];sigmaV=new float[nx*ny];
         int[] u=new int[cw*ch],v=new int[cw*ch];for(int j=0;j<h;j++)for(int i=0;i<w;i++){int k=j*w+i;ySum[k]=base[k]>>16&255;yWeight[k]=1;if(yWeightSq!=null)yWeightSq[k]=1;}
         for(int j=0;j<ch;j++)for(int i=0;i<cw;i++){int k=j*cw+i,p=base[2*j*w+2*i];u[k]=p>>8&255;v[k]=p&255;uSum[k]=u[k];vSum[k]=v[k];cWeight[k]=1;}
         mad(u,sigmaU);mad(v,sigmaV);weights=new float[w*h];threshold=new double[w*h];for(int j=0;j<h;j++)for(int i=0;i<w;i++)threshold[j*w+i]=Math.max(3,2.1*noise.at(i,j)+2)*(1.3-.006*ghost);

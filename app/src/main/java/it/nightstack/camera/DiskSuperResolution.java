@@ -15,10 +15,13 @@ public final class DiskSuperResolution {
  public void add(int[] a){if(a.length!=w*h)throw new IllegalArgumentException();observations.add(a);int[] bins=new int[4];int count=0;for(int i=0;i<a.length;i+=37)if(a[i]<0){int px=Math.floorMod(Math.round(((byte)(a[i]>>>8))/32f),2),py=Math.floorMod(Math.round(((byte)(a[i]>>>16))/32f),2);bins[px+2*py]++;count++;}if(count>0)for(int b=0;b<4;b++)if(bins[b]>=Math.max(2,count/8))phases|=1<<b;}
  public double support(){return supported;}
  /** Coverage-only check without reconstruction. */
- public double preflight(Runnable check){
+ public double preflight(Runnable check){return preflight(scaleQuarter,check);}
+ /** Evaluate a different output lattice on the same captured observations, without another warp. */
+ double preflight(int quarter,Runnable check){
+    if(quarter!=5&&quarter!=6&&quarter!=8)throw new IllegalArgumentException("SR scale");
     if(observations.size()<4||Integer.bitCount(phases)<3)return 0;
-    int n=sw*sh;float[] sums=new float[n],weights=new float[n];
-    for(int[] a:observations)project(a,null,sums,weights,check);
+    int targetW=scaled(w,quarter),targetH=scaled(h,quarter),n=targetW*targetH;float[] sums=new float[n],weights=new float[n];
+    for(int[] a:observations)project(a,null,sums,weights,quarter,targetW,targetH,check);
     int covered=0;for(float weight:weights)if(weight>=.18f)covered++;
     return covered/(double)n;
  }
@@ -31,6 +34,7 @@ public final class DiskSuperResolution {
   if(!diverse)supported=0;int[] out=new int[n];for(int y=0;y<sh;y++){check.run();for(int x=0;x<sw;x++){int i=y*sw+x,p=CubicSample.sample(developed,w,h,Math.max(0,Math.min(w-1,(x+.5)/scale-.5)),Math.max(0,Math.min(h-1,(y+.5)/scale-.5)));int d=diverse?Math.round(Math.max(-24,Math.min(24,estimate[i]-prior[i]))*.8f):0;out[i]=0xff000000|clip(((p>>>16)&255)+d)<<16|clip(((p>>>8)&255)+d)<<8|clip((p&255)+d);}}return out;
  }
  private static int clip(int v){return Math.max(0,Math.min(255,v));}
- private void project(int[] a,float[] estimate,float[] sums,float[] weights,Runnable check){check.run();if(scaleQuarter==8&&NativeRegistration.project(a,w,h,estimate,sums,weights)){check.run();return;}for(int y=0;y<h;y++){check.run();for(int x=0;x<w;x++){int o=a[y*w+x];if(o>=0)continue;float sx=(float)(scale*(x+.5+(byte)(o>>>8)/64.)-.5),sy=(float)(scale*(y+.5+(byte)(o>>>16)/64.)-.5);int ix=(int)Math.floor(sx),iy=(int)Math.floor(sy);if(ix<0||iy<0||ix+1>=sw||iy+1>=sh)continue;float u=sx-ix,v=sy-iy,k0=(1-u)*(1-v),k1=u*(1-v),k2=(1-u)*v,k3=u*v;int j=iy*sw+ix;float value=o&255;if(estimate!=null)value-=k0*estimate[j]+k1*estimate[j+1]+k2*estimate[j+sw]+k3*estimate[j+sw+1];float conf=((o>>>24)&127)/127f;add(j,k0,conf,value,sums,weights);add(j+1,k1,conf,value,sums,weights);add(j+sw,k2,conf,value,sums,weights);add(j+sw+1,k3,conf,value,sums,weights);}}}
+ private void project(int[] a,float[] estimate,float[] sums,float[] weights,Runnable check){project(a,estimate,sums,weights,scaleQuarter,sw,sh,check);}
+ private void project(int[] a,float[] estimate,float[] sums,float[] weights,int quarter,int sw,int sh,Runnable check){double scale=quarter/4.;check.run();if(quarter==8&&NativeRegistration.project(a,w,h,estimate,sums,weights)){check.run();return;}for(int y=0;y<h;y++){check.run();for(int x=0;x<w;x++){int o=a[y*w+x];if(o>=0)continue;float sx=(float)(scale*(x+.5+(byte)(o>>>8)/64.)-.5),sy=(float)(scale*(y+.5+(byte)(o>>>16)/64.)-.5);int ix=(int)Math.floor(sx),iy=(int)Math.floor(sy);if(ix<0||iy<0||ix+1>=sw||iy+1>=sh)continue;float u=sx-ix,v=sy-iy,k0=(1-u)*(1-v),k1=u*(1-v),k2=(1-u)*v,k3=u*v;int j=iy*sw+ix;float value=o&255;if(estimate!=null)value-=k0*estimate[j]+k1*estimate[j+1]+k2*estimate[j+sw]+k3*estimate[j+sw+1];float conf=((o>>>24)&127)/127f;add(j,k0,conf,value,sums,weights);add(j+1,k1,conf,value,sums,weights);add(j+sw,k2,conf,value,sums,weights);add(j+sw+1,k3,conf,value,sums,weights);}}}
  private static void add(int i,float k,float confidence,float v,float[] sum,float[] weight){float z=k*confidence;sum[i]+=z*v;weight[i]+=z;}
 }

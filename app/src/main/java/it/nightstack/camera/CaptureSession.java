@@ -6,8 +6,9 @@ import java.util.ArrayList;
 /** One burst: immutable capture choices, runtime measurements and owned cache files. */
 final class CaptureSession {
         String cameraId="0",portraitNote="";
-        boolean maximumResolution, adaptiveFocus, antiFlicker, faceAware, separateIo,separateIoUsed; double previewMotion=Double.NaN; boolean motionMetering; int motionCeilingMs;
+        boolean maximumResolution, adaptiveFocus, antiFlicker, faceAware, separateIo,separateIoUsed; double previewMotion=Double.NaN,previewMotionLocal=Double.NaN; boolean motionMetering; int motionCeilingMs;
         boolean preserveAf; int afConfirmedFrames,afUnconfirmedFrames,afUnknownFrames,softwareSharpBeforeIsp=-1; int ispEdge=0,requestedEdge=-1; String focusSettleNote="not_requested"; long focusSettleMs; org.json.JSONObject vendorRequestDefaults=new org.json.JSONObject();
+        int oisPreference,initialOisPreference,requestedOis=-1; boolean oisTelemetry;
         int ispNoise=0,sceneFlicker=-1,faceCount=-1,requestedNoise=-1;
         String antiFlickerNote="not_requested",focusReuseNote="not_requested",thermalNote="normal";
         long warmupNanos, imageWriteNanos; int imageWrites; volatile int captureProgress;
@@ -17,6 +18,7 @@ final class CaptureSession {
         boolean rapid; Nv21Source.Range nvRange=Nv21Source.Range.FULL; String nvRangeReason="not_applicable"; int nvRangeMode; String driverParameters="",driverScene="";
         int benchmarkLevel=1; final java.util.ArrayList<android.net.Uri> benchmarkParts=new java.util.ArrayList<>(); int exactWidth,exactHeight,tile; long cacheCap; boolean disk,benchmark,benchmarkLossless,decodedCacheRequested,decodedCacheUsed; long decodedCacheNanos; String driverCapabilities=""; String decodedCacheNote="",gpuTemporalNote=""; int gpuTemporalDispatches; long startNanos=System.nanoTime(); int jpegQuality=96; long acquisitionNanos,processingNanos,encodeNanos; DiskFusion.Timing timing; double superCoverage; String srReason="not_requested"; int srPilotPasses; int srPilotSamples;
         int baseEv,minEv,maxEv,selectedMaxFrames; boolean adaptiveHdr; SmartCapturePolicy.Scene scene; int thermalStart=-1,thermalEnd=-1;float evStep;boolean bracketAvailable,baseEvKnown,exifWarning,gpuRequested,gpuUsed;
+        boolean earlyStopEnabled,earlyStopUsed,provisionalPreview; volatile boolean earlyStopAvailable,earlyStopRequested;
         volatile boolean cancelled;
         int captured,serial,movingWindows;
         Fusion fusion; // accessed only on worker

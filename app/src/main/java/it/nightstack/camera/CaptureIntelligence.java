@@ -52,9 +52,34 @@ public final class CaptureIntelligence {
         int changed=0;for(int i=0;i<a.length;i++)if(Math.abs(NoiseMap.luma(b[i])-NoiseMap.luma(a[i])-offset)>18)changed++;
         return changed/(double)a.length;
     }
+    /** Localized apparent motion from a 4x3 grid; use median exposure shift to avoid suppressing small subjects. */
+    public static final class MotionReading {
+        public final double global,local;
+        private MotionReading(double global,double local){this.global=global;this.local=local;}
+        public static MotionReading unknown(){return new MotionReading(Double.NaN,Double.NaN);}
+    }
+    public static MotionReading previewMotion(int[] a,int[] b,int w,int h){
+        if(a==null||b==null||w<32||h<24||(long)w*h!=a.length||a.length!=b.length)return MotionReading.unknown();
+        int[] hist=new int[511];for(int i=0;i<a.length;i++)hist[255+NoiseMap.luma(b[i])-NoiseMap.luma(a[i])]++;
+        int count=0,offset=0;for(int k=0;k<hist.length;k++){count+=hist[k];if(count>=(a.length+1)/2){offset=k-255;break;}}
+        if(Math.abs(offset)>12)return MotionReading.unknown();
+        int[] sizes=new int[12],changed=new int[12];int total=0;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){int i=y*w+x,k=(3*y/h)*4+4*x/w;sizes[k]++;if(Math.abs(NoiseMap.luma(b[i])-NoiseMap.luma(a[i])-offset)>18){changed[k]++;total++;}}
+        double local=0;for(int k=0;k<12;k++)local=Math.max(local,changed[k]/(double)sizes[k]);
+        return new MotionReading(total/(double)a.length,local);
+    }
     public static int motionCeiling(int configured,boolean stable,double motion){
+        return motionCeiling(configured,stable,motion,Double.NaN);
+    }
+    public static int motionCeiling(int configured,boolean stable,double motion,double local){
         int cap=nightCeiling(configured,stable,false);
-        return Double.isFinite(motion)&&motion>=.18?Math.min(cap,60):cap;
+        boolean high=Double.isFinite(motion)&&(motion>=.18||motion>=.025&&Double.isFinite(local)&&local>=.35);
+        return high?Math.min(cap,60):cap;
+    }
+    /** Opt-in Night only: wait for a whole, coherent group rather than aborting HAL requests. */
+    public static int minimumNightFrames(int planned){return Math.max(4,(planned+1)/2);}
+    public static boolean canFinishNight(int planned,int paired,boolean complete,boolean confirmedAf,boolean coherentExposure){
+        return planned>=8&&paired>=minimumNightFrames(planned)&&paired<planned&&complete&&confirmedAf&&coherentExposure;
     }
     public static boolean optionalWork(int thermal){return thermal<3;} // Android THERMAL_STATUS_SEVERE=3, unknown=-1 preserves legacy.
 }

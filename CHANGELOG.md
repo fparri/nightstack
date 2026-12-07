@@ -1,5 +1,21 @@
 # Changelog NightStack
 
+## 1.0.0-rc10 – Adaptive Camera Engine
+
+- VersionCode 34; conservati identità, firma, default e policy AF. OIS pubblico opt-in e telemetria, inventario e diagnostica vendor estesi in sola lettura.
+- Packing crominanza NV21 diretto, riuso buffer preview e riferimento YUV, snapshot AE fresco, trace Android; nuova metrica Laplaciano diagnostica.
+- Laboratorio richiudibile, miniatura riferimento e terminazione Notte a gruppi opt-in; niente coda concorrente. Replay compatibile con array OIS; strumenti comparativi DEX e benchmark.
+- Nessun nuovo Wiener, warp/accumulo unificato, o algoritmo HDR/Ritratto: gate evidenze aperti. Prove e limiti in TEST_RESULTS.txt e docs/research/rc10-research.md.
+
+## 1.0.0-rc9 – Texture & Performance
+
+- Accumulo RGB preallineato diretto, cache luma ref in accumulo/registrazione, bicubico C++ shortcut asse intero, scratch bande temporali; parità reale e sintetica. Nessun guadagno ARM dimostrato.
+- Replay override bands/no-bands; prova reale vecchio input con effetto minimo/costo superiore: bande restano opt-in.
+- Motion Metering sperimentale regionale e compensazione mediana, cap 60 ms; SR Automatica preflight delle tre scale sugli stessi campioni, gate finale invariato.
+- Semantica titoli accessibili, label ISP chiarita, default/override e blocco AF RC8 conservati. Master prompt consolidato, UI professionale e standard aggiornati condivisi espliciti. VersionCode 33; marker Self-Test aggiunto al gate CI.
+- Suite ordinaria PASS, estesa timeout, Android/HAL aperti.
+
+
 ## 1.0.0-rc8 – Adaptive Focus & ISP
 
 - AF driver protetto per calibrazione non completa, stato per frame e fallback coerente, riuso/scansione manuali limitati; preferenza ON per nuove installazioni/reset.

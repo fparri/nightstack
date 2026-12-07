@@ -1,10 +1,10 @@
 # Gate di pubblicazione 1.0.0 stabile
-Stato di questa consegna: **1.0.0-rc8**. Le verifiche desktop non certificano la HAL del dispositivo.
+Stato di questa consegna: **1.0.0-rc10**. Le verifiche desktop non certificano la HAL del dispositivo.
 
 | Gate | Criterio | Stato |
 |---|---|---|
-| JVM/JNI | Suite `NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh` senza errori | PASS desktop RC8 |
-| Replay | 8 YUV reali 12 MP, confronto con JPEG RC3, heap 128 MiB | Parziale RC8: replay reale 4 NV21 12 MP esatto RC5/RC6/RC7/RC8; pixel Android già verificati su RC6; 8 YUV reali Notte richiesti ancora aperti |
+| JVM/JNI | Suite `NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh` senza errori | PASS suite ordinaria RC10; estesa night-large non rieseguita, da completare |
+| Replay | 8 YUV reali 12 MP, confronto con JPEG RC3, heap 128 MiB | Parziale RC10: replay reale 4 NV21 12 MP esatto RC5/RC6/RC7/RC8/RC9/RC10; pixel Android già verificati su RC6; 8 YUV reali Notte richiesti ancora aperti |
 | Android build | assembleRelease + lintRelease + firma e zipalign verificati | Da eseguire su GitHub Actions |
 | Acquisizione | Auto, Notte, HDR, Ritratto, Dettaglio, Anti-rumore: JPEG aperti in galleria e report coerenti | Da collaudare |
 | Anteprima e lifecycle | Frontale/posteriore, orientamento, zoom, tap, pausa/ripresa, scatti consecutivi, annullamento | Da collaudare |
@@ -14,7 +14,7 @@ Stato di questa consegna: **1.0.0-rc8**. Le verifiche desktop non certificano la
 | Prestazioni | Tempi sul Samsung, 8/12 frame, termica, memoria, recupero cache | Da collaudare |
 | Salvataggio | Originale opzionale, ZIP standard/completo, checksum, cache scarsa, nessun file orfano | Da collaudare |
 
-Se un gate fallisce, conservare report e correggere il difetto. Solo dopo esito positivo di tutti i gate si può pubblicare la 1.0.0 stabile con nuovo versionCode (almeno 33). Non è necessario introdurre funzioni ulteriori per il solo numero di versione.
+Se un gate fallisce, conservare report e correggere il difetto. Solo dopo esito positivo di tutti i gate si può pubblicare la 1.0.0 stabile con nuovo versionCode (almeno 35). Non è necessario introdurre funzioni ulteriori per il solo numero di versione.
 
 RC1: i sei benchmark sul Samsung hanno confermato acquisizione e salvataggio; qualità Ritratto/AF, geometria frontale e tempi non erano sufficienti. RC2: sei modalità provate, Fast Auto e Auto HDR funzionanti; bokeh asimmetrico, tempi elevati e AF da migliorare. RC3: PASS storico JVM/JNI e replay reale desktop, altri gate aperti. RC4: PASS desktop e replay sintetico, Android ancora aperto. RC5: benchmark Dettaglio 4 NV21 reale fornito dopo la consegna; non tutti i gate Android completati. RC6: suite desktop e replay Dettaglio reale PASS, restano aperti gli altri gate.
 
@@ -41,4 +41,11 @@ Gate integrativi RC6:
 - Su ROM stock e GSI: AF AUTO/IDLE, focusSettleNote e conteggi AF; vicino/lontano/tap, raffiche e fallback. Self-Test riacquisizione `af_auto_recovered`, AE comparabile e ritagli.
 - Dettaglio HQ edge OFF vs Adattiva, SR OFF 4 frame; verificare edgeRequested/edgeMode, softwareSharpBeforeIsp/sharp, aloni, rumore, tempi ARM. Modalità manuale non attenuata.
 - Motion proxy Notte OFF/ON: statico, soggetto mobile, cambio luminosità; verificare previewMotionFraction e motionCeilingMs, esposizione effettiva, conteggi invariati.
-- RC7 Self-Test su entrambe ROM riuscito; nuova RC8 e tutte le altre prove fisiche ancora aperte.
+- RC7 Self-Test su entrambe ROM riuscito; RC8 stock AF e adattiva riusciti nelle due raffiche, Self-Test recupero riuscito; altre prove fisiche aperte.
+
+## Gate integrativi RC9
+- Suite estesa night-large finale, Android build/lint/firma e Android UI accessibilità (font scalabile, 48dp, TalkBack, inset, contrasto, stati/fallback).
+- Dettaglio Adattiva con benchmark Completo 4 frame e tutte parti, confronto bande OFF/ON a replay su nuovi NV21; ripetizioni tempi Standard ARM.
+- SR Automatica, 8 frame, luce buona, supporti per scala e output/fallback, nessun upscale senza supporto; Notte motion localizzato e illuminazione variabile, cap e conteggi.
+
+Gate RC10 aggiuntivi: A33 e G14 inventario/Self-Test e sei modalità; OIS driver/ON/OFF con metadati reali, nessuna estensione esposizione automatica; opzioni miniatura/termina Notte ON/OFF e annullamento, gruppi incompleti e fallback, memoria, lifecycle, TalkBack. Tutti aperti su Android.

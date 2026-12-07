@@ -12,6 +12,6 @@ assert re.search(r'^Baseline: '+re.escape(version)+r'\s*$',master,re.M), 'MASTER
 assert re.search(r'^VersionCode: '+code+r'\s*$',master,re.M), 'MASTER_PROMPT versionCode stale'
 for path in ('README.md','CHANGELOG.md','TEST_RESULTS.txt','docs/RELEASE_GATE.md','docs/UI_CHECKLIST.md'):
     assert version in '\n'.join(read(path).splitlines()[:6]), f'{path}: stale heading'
-for path in ('app/src/main/java/it/nightstack/camera/MainActivity.java','app/src/main/java/it/nightstack/camera/ExifMetadata.java','.github/workflows/build.yml'):
+for path in ('app/src/main/java/it/nightstack/camera/MainActivity.java','app/src/main/java/it/nightstack/camera/ExifMetadata.java','app/src/main/java/it/nightstack/camera/CameraSelfTest.java','.github/workflows/build.yml'):
     assert version in read(path), f'{path}: missing release marker'
 print(f'PASS release coherence: {version} / {code}')

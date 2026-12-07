@@ -1,11 +1,27 @@
-# NightStack 1.0.0-rc8 — Adaptive Focus & ISP
+# NightStack 1.0.0-rc10 — Adaptive Camera Engine
 
 Fotografia computazionale Android offline, Camera2 esclusiva, nessuna libreria runtime esterna. Java 17 / C++17 / JNI, API 29+; compile/target 36. Candidata alla 1.0, non release stabile certificata. Mantiene applicationId e firma delle versioni precedenti.
 
-## RC8: Adaptive Focus & ISP
+## RC10: Adaptive Camera Engine
+
+- VersionCode 34. OIS sperimentale Driver (default)/ON/OFF e telemetria nei benchmark, diagnostica UNISOC/Samsung in sola lettura, AF RC9 protetto.
+- Packing NV21 diretto, riuso buffer preview e luma di riferimento, snapshot AE fresco, trace acquisizione/elaborazione. Nessuna accelerazione ARM dimostrata.
+- Laboratorio raggruppato; miniatura provvisoria del riferimento e «Termina e salva» Notte opt-in, gruppi validati, nessuna elaborazione simultanea. Verificare su telefono.
+- Toolkit 0.2 con confronto degli indici; confronto report benchmark con `python3 tools/compare_benchmarks.py --help`. Ricerca, prove e limiti in `docs/research/rc10-research.md`, `TEST_RESULTS.txt` e master prompt. Build/lint/firma e collaudo Android ancora aperti.
+
+## RC9: Texture & Performance (storico)
+
+- Principi permanenti: zero-libs, KISS, Pareto, UI professionale/accessibile, standard aggiornati, condivisi e consolidati quando compatibili. Semantica heading per le schermate native e impostazioni; verificare TalkBack, font, contrasto e touch 48dp su dispositivo. Nessun redesign o nuova dipendenza.
+- Dettaglio: l'opzione Nitidezza ISP → Adattiva · Dettaglio (compatibile) mantiene la policy RC8 e i default/override. RC8 stock conferma 8/8 AF bloccato/lente stabile, recupero AF A/B/A, vantaggio locale FAST; default universale non modificato. 
+- Ottimizzazioni esatte: righe preallineate lette in-place, luma ref riusata in registrazione e accumulo, bicubico JNI asse intero, scratch luma bande temporali. Replay reale 12 MP identico; tempi desktop variabili, no guadagno ARM dichiarato. Fusione multifrequenza ancora OFF default: beneficio minimo sul vecchio replay, maggiore costo. Per confronto desktop aggiungere `bands` o `no-bands` dopo `FULL|LIMITED` al comando replay.
+- Notte · limita mosso da anteprima (prova): proxy mediano e griglia 4×3, rileva moto apparente localizzato, cap 60 ms come prima, nessun cambio dei conteggi. OFF default.
+- SR Automatica valuta le tre griglie sui medesimi campioni pilota; può ammettere 1,25×/1,5× quando 2× non sostenuto, sempre con gate fasi/copertura finale e fallback nativo. Fattori espliciti invariati. Diagnostica `srPilotSupport15`, `srPilotSupport125`, `srPilotSelectedQuarter`.
+- Suite JVM/JNI ordinaria PASS, replay NV21 reale identico RC8, suite estesa timeout (JPEG sintetico 48 MP completato). Nessun APK firmato o build/lint Android in questo ambiente. Master prompt corrente autosufficiente, storico nei documenti dedicati. VersionCode 33.
+
+## RC8: Adaptive Focus & ISP (storico)
 
 - Blocco AF driver preferito: sui dispositivi non completamente calibrati è protetto anche con preferenza OFF, nessun handoff automatico a distanza manuale, né scansione/riuso manuale. Verifica metadati prima e durante raffica; scarto contraddittori solo se sufficienti confermati e non HDR, altrimenti nota di compatibilità. Default preferenza ON per nuove installazioni/reset; valori salvati preservati.
-- Laboratorio → Nitidezza ISP → Adattiva · prova Dettaglio (opt-in): FAST se Dettaglio senza SR, vendor MediaTek dichiarati, calibrazione non completa e modalità supportata; altrimenti OFF se disponibile. Riduce sharpening software del 30% solo con FAST confermato su tutti i frame e profilo non Manuale. HQ denoise e edge OFF rimangono default, gli override precedenti invariati. Non ancora validato in raffica sul telefono.
+- Laboratorio → Nitidezza ISP → Adattiva · prova Dettaglio (opt-in): FAST se Dettaglio senza SR, vendor MediaTek dichiarati, calibrazione non completa e modalità supportata; altrimenti OFF se disponibile. Riduce sharpening software del 30% solo con FAST confermato su tutti i frame e profilo non Manuale. HQ denoise e edge OFF rimangono default, gli override precedenti invariati. Validato in due raffiche RC8 stock, non universalmente.
 - Laboratorio → Notte · limita mosso da anteprima (prova), OFF. Due preview a breve distanza, proxy differenza luma compensata, cap 60 ms in Notte manuale se movimento apparente elevato. Non separa moto soggetto/telefono/luce, non modifica numero frame.
 - Self-Test: verifica AF dopo ripristino automatico, indicatore residuo locale, capability hint MediaTek indipendente da Build.MODEL. Nessuna scrittura vendor; nessun remosaic attivo.
 - Ottimizzazioni esatte NV21 regionale e riuso luma riferimento nello sviluppo in frequenza; nessun nuovo algoritmo di fusione o SR. Replay reale 4 NV21 12 MP identico RC7. Prestazioni ARM e qualità nuova acquisizione da misurare.

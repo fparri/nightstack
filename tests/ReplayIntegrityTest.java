@@ -28,6 +28,8 @@ public class ReplayIntegrityTest {
   Files.write(zip,bytes);
  }
  public static void main(String[] args)throws Exception{
+  List<String> frames=ReplayBenchmark.arrayObjects("{\"camera2Frames\":[{\"iso\":100,\"ois\":[{\"x\":1}],\"label\":\"]}\"},{\"iso\":200}]}","camera2Frames");
+  if(frames.size()!=2||ReplayBenchmark.integer(frames.get(1),"iso")!=200)throw new AssertionError("Nested frame metadata");
   Path dir=Files.createTempDirectory("replayintegrity"),summary=dir.resolve("bench.zip"),part=dir.resolve("bench_part01.zip"),part2=dir.resolve("bench_part02.zip");String sum=digest()+"  "+NAME+"\n";
   try{
    write(summary,true,sum);check(summary,dir,null,true,"");

@@ -53,15 +53,15 @@ public final class Fusion {
     void enableTemporalBands(){temporalBands=new TemporalBands(ref,w,h,noiseMap,directions); }
     void setAccelerator(Accelerator a){accelerator=a;}
     private boolean prealigned;
-    private float[] cachedNoise,cachedDirection;
+    private float[] cachedNoise,cachedDirection;private byte[] cachedReferenceLuma;
     private boolean cacheConsidered;
     boolean accumulatorCacheUsed(){return cachedNoise!=null;}
     private void prepareAccumulatorCache(){
         if(cacheConsidered)return;cacheConsidered=true;
         if(Boolean.getBoolean("nightstack.noAccumulatorCache")||ref.length<160000||ref.length>600000)return;
         Runtime rt=Runtime.getRuntime();long free=rt.maxMemory()-(rt.totalMemory()-rt.freeMemory());
-        if(free<32*1048576L+8L*ref.length)return;
-        try{float[] sigma=new float[ref.length],dir=new float[ref.length];ParallelBands.sum(w,h,(start,end)->{for(int y=start;y<end;y++){checkCancelled();for(int x=0;x<w;x++){int i=y*w+x;sigma[i]=noiseMap.at(x,y);dir[i]=directions.axisX(x,y);}}return 0;});cachedNoise=sigma;cachedDirection=dir;}catch(OutOfMemoryError ignored){cachedNoise=null;cachedDirection=null;}
+        if(free<32*1048576L+9L*ref.length)return;
+        try{float[] sigma=new float[ref.length],dir=new float[ref.length];byte[] luma=new byte[ref.length];ParallelBands.sum(w,h,(start,end)->{for(int y=start;y<end;y++){checkCancelled();for(int x=0;x<w;x++){int i=y*w+x;sigma[i]=noiseMap.at(x,y);dir[i]=directions.axisX(x,y);luma[i]=(byte)lum(ref[i]);}}return 0;});cachedNoise=sigma;cachedDirection=dir;cachedReferenceLuma=luma;}catch(OutOfMemoryError ignored){cachedNoise=null;cachedDirection=null;cachedReferenceLuma=null;}
     }
     private byte[] registrationConfidence;
     private int globalMedian=-1,globalBrackets=-1,globalP95=-1;
@@ -297,7 +297,11 @@ public final class Fusion {
         if(hdr)return hdrResidual(q,p,lut);
         return Math.max(Math.abs(lum(q)-lum(p)),Math.max(Math.abs(((q>>16)&255)-((p>>16)&255)),Math.max(Math.abs(((q>>8)&255)-((p>>8)&255)),Math.abs((q&255)-(p&255))))*3/4);
     }
-    private void residualRow(int[] pixels,int[] lut,int y,int[] row,boolean hdr){for(int x=0;x<w;x++)row[x]=residual(ref[y*w+x],pixels[x],lut,hdr);}
+    private void residualRow(int[] pixels,int[] lut,int y,int[] row,boolean hdr){int offset=prealigned?y*w:0,base=y*w;
+        if(prealigned&&!hdr&&cachedReferenceLuma!=null){for(int x=0;x<w;x++){int p=pixels[offset+x],q=ref[base+x];row[x]=p<0?255:Math.max(Math.abs((cachedReferenceLuma[base+x]&255)-lum(p)),Math.max(Math.abs(((q>>16)&255)-((p>>16)&255)),Math.max(Math.abs(((q>>8)&255)-((p>>8)&255)),Math.abs((q&255)-(p&255))))*3/4);}return;}
+        for(int x=0;x<w;x++)row[x]=residual(ref[base+x],pixels[offset+x],lut,hdr);}
+    // For already warped tiles, consume the existing raster directly: no row copy or temporary pixel rows.
+    private void accumulationResidual(int[] frame,Transform t,int[] lut,int y,int[] scratch,int[] row,boolean hdr){if(prealigned)residualRow(frame,lut,y,row,hdr);else{alignedRow(frame,t,y,scratch);residualRow(scratch,lut,y,row,hdr);}}
     /** Continuous per-pixel confidence for every mode. Weighted running means keep
      * storage bounded. No tile masks; locally smoothed residuals attenuate motion. */
     private boolean addWeighted(int[] frame,Transform t,double ev,int[] lut,boolean hdr){
@@ -311,14 +315,15 @@ public final class Fusion {
         if(added==0)return false;accepted++;if(hdr&&Math.abs(ev)>=.25)bracketed++;return true;
     }
     private int accumulateBand(int[] frame,Transform t,double ev,int[] lut,boolean hdr,int[] rad,int[] matchLut,int start,int end){
-        int added=0;int[] prev=new int[w],cur=new int[w],next=new int[w],pixels=new int[w],ahead=new int[w];
-        alignedRow(frame,t,Math.max(0,start-1),ahead);residualRow(ahead,lut,Math.max(0,start-1),prev,hdr);
-        alignedRow(frame,t,start,pixels);residualRow(pixels,lut,start,cur,hdr);
-        alignedRow(frame,t,Math.min(h-1,start+1),ahead);residualRow(ahead,lut,Math.min(h-1,start+1),next,hdr);
+        int added=0;int[] prev=new int[w],cur=new int[w],next=new int[w],pixels=prealigned?null:new int[w],ahead=prealigned?null:new int[w];
+        accumulationResidual(frame,t,lut,Math.max(0,start-1),ahead,prev,hdr);
+        accumulationResidual(frame,t,lut,start,pixels,cur,hdr);
+        accumulationResidual(frame,t,lut,Math.min(h-1,start+1),ahead,next,hdr);
         for(int y=start;y<end;y++){
             checkCancelled();
+            int[] rowPixels=prealigned?frame:pixels;int rowOffset=prealigned?y*w:0;
             for(int x=0;x<w;x++){
-                int i=y*w+x,p=pixels[x],q=ref[i];if(p<0)continue;
+                int i=y*w+x,p=rowPixels[rowOffset+x],q=ref[i];if(p<0)continue;
                 int quality=hdr?hdrQuality(p):255;
                 int left=cur[Math.max(0,x-1)],right=cur[Math.min(w-1,x+1)];
                 float sigma=hdr?0:cachedNoise!=null?cachedNoise[i]:noiseMap.at(x,y);
@@ -342,7 +347,7 @@ public final class Fusion {
                 b[i]=(short)(((b[i]&65535)*old+rad[p&255]*weight+total/2)/total);}
                 n[i]=(byte)total;added++;
             }
-            if(y+1<end){int[] tmp=prev;prev=cur;cur=next;next=tmp;tmp=pixels;pixels=ahead;ahead=tmp;alignedRow(frame,t,Math.min(y+2,h-1),ahead);residualRow(ahead,lut,Math.min(y+2,h-1),next,hdr);}
+            if(y+1<end){int[] tmp=prev;prev=cur;cur=next;next=tmp;tmp=pixels;pixels=ahead;ahead=tmp;accumulationResidual(frame,t,lut,Math.min(y+2,h-1),ahead,next,hdr);}
         }
         return added;
     }

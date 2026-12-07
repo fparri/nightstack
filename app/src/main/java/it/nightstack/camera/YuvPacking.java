@@ -13,9 +13,20 @@ final class YuvPacking {
         long start=(long)plane.position()+(long)y*rowStride+(long)x*pixelStride;
         long end=start+(long)(n-1)*pixelStride;
         if(start<0 || end>=plane.limit()) throw new IllegalArgumentException("Piano YUV più corto del previsto");
-        ByteBuffer b=plane.duplicate();
-        if(pixelStride==1) { b.position((int)start); b.get(out,0,n); }
-        else for(int i=0;i<n;i++) out[i]=b.get((int)(start+(long)i*pixelStride));
+        if(pixelStride==1) { ByteBuffer b=plane.duplicate();b.position((int)start); b.get(out,0,n); }
+        else for(int i=0;i<n;i++) out[i]=plane.get((int)(start+(long)i*pixelStride));
+    }
+    private static int checkedStart(ByteBuffer plane,int rowStride,int pixelStride,int x,int y,int n){
+        if(n<1||rowStride<=0||pixelStride<=0||x<0||y<0)throw new IllegalArgumentException("Stride/crop non valido");
+        long start=(long)plane.position()+(long)y*rowStride+(long)x*pixelStride;
+        if(start<0||start+(long)(n-1)*pixelStride>=plane.limit())throw new IllegalArgumentException("Piano YUV più corto del previsto");
+        return (int)start;
+    }
+    /** Read separate chroma planes into NV21, never assume adjacent/aliased U and V buffers. */
+    static void chromaRow(ByteBuffer u,int ur,int up,ByteBuffer v,int vr,int vp,int x,int y,byte[] out){
+        if(out.length<2||(out.length&1)!=0)throw new IllegalArgumentException("Dimensioni crominanza");
+        int n=out.length/2,ui=checkedStart(u,ur,up,x,y,n),vi=checkedStart(v,vr,vp,x,y,n);
+        for(int i=0,k=0;i<n;i++,ui+=up,vi+=vp){out[k++]=v.get(vi);out[k++]=u.get(ui);}
     }
     static void interleaveVu(byte[] u,byte[] v,byte[] out){if(u.length!=v.length||out.length!=u.length*2)throw new IllegalArgumentException("Dimensioni crominanza");for(int i=0;i<u.length;i++){out[i*2]=v[i];out[i*2+1]=u[i];}}
     static String verdict(Long requestedNs,Integer requestedIso,Long actualNs,Integer actualIso,Integer aeMode) {

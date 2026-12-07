@@ -1,7 +1,7 @@
 @echo off
 setlocal
 if "%~2"=="" (
- echo Uso: replay.cmd "benchmark.zip" "cartella-risultato" [tile] [nitidezza] [rumore] [qualita] [no-sr^|5^|6^|8^|0]
+ echo Uso: replay.cmd "benchmark.zip" "cartella-risultato" [tile] [nitidezza] [rumore] [qualita] [no-sr^|5^|6^|8^|0] [FULL^|LIMITED] [bands^|no-bands]
  exit /b 2
 )
 set "SRC=%~dp0..\app\src\main\java\it\nightstack\camera"

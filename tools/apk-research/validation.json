@@ -1,0 +1,54 @@
+{
+  "apk_index_results": [
+    {
+      "apk": "Camera_14.1.00.67.apk",
+      "sha256": "0c6bd357e0ace53a338708db2440ef446bc7996ade49f196f181ed455409a058",
+      "methods_instructions_blocks_edges": [
+        125149,
+        1702780,
+        368665,
+        353551
+      ],
+      "references": 904298,
+      "errors": 0
+    },
+    {
+      "apk": "Camera_13.1.01.17.apk",
+      "sha256": "50307f59ceafab64a4cba5d4765c25d2363dbcc30e9ba0e99e4e5d225ed41d60",
+      "methods_instructions_blocks_edges": [
+        113897,
+        1541945,
+        333563,
+        319842
+      ],
+      "references": 814019,
+      "errors": 0
+    },
+    {
+      "apk": "Fotocamera_9.0.30.25.apk",
+      "sha256": "ebf34d15eb4d0d3eadfd62dab56a3e37afee0512a7ec3a60fabc808cb02390e6",
+      "methods_instructions_blocks_edges": [
+        26961,
+        470183,
+        111257,
+        124745
+      ],
+      "references": 239818,
+      "errors": 0
+    },
+    {
+      "apk": "com.sec.android.app.camera_13.1.01.79-1310179060_minAPI33(arm64-v8a)(nodpi)_apkmirror.com.apk",
+      "sha256": "62c2a83035e3f4c0e107ad7e0855c9c1c3bd00469a11bc88230f7ff4733ceb09",
+      "methods_instructions_blocks_edges": [
+        123247,
+        1665507,
+        356739,
+        338919
+      ],
+      "references": 883134,
+      "errors": 0
+    }
+  ],
+  "unit_tests_passed": 8,
+  "notes": "Native symbols and selected DEX CFG also tested; no Android runtime execution."
+}
