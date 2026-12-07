@@ -1,5 +1,13 @@
 # Changelog NightStack
 
+## 1.0.0-rc11 – Adaptive Capture & Chroma
+
+- VersionCode 35, layout adattivo con scatto fisso e Altro separato, classe 12 MP +5% e fallback Self-Test a risoluzioni inferiori, budget invariati.
+- Self-Test OEM JPEG-only opt-in (standard, scene HDR, Extensions AUTOMATIC/HDR) e sonda AE manuale, report e JPEG originali, errori espliciti. Non ancora motore OEM ordinario.
+- Telemetria giroscopica XYZ con copertura effettiva, rifiuto gap e integrazione scalare immutati; nessun warp inerziale automatico.
+- CNR sperimentale Haar 2 livelli con quattro fasi e piramide guidata a due livelli, sostituzione del bilaterale nel solo sviluppo Notte YUV direzionale; default e storico replay invariati. Nuovi test numerici, tile, cancellazione e percorso effettivo.
+- Audit Photon, fonti indipendenti, roadmap e master consolidati. Nessun nuovo Wiener temporale, predittore locale, BSS o backend GPU/coda: gate fisici aperti.
+
 ## 1.0.0-rc10 – Adaptive Camera Engine
 
 - VersionCode 34; conservati identità, firma, default e policy AF. OIS pubblico opt-in e telemetria, inventario e diagnostica vendor estesi in sola lettura.

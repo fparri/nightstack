@@ -1,0 +1,28 @@
+# NightStack — ricerca firmware preliminare (2026-12-07)
+
+## Perimetro e provenienza
+Baseline locale: nightstack-1.0.0-rc10-source.zip, MASTER_PROMPT.md, HardwareIntelligence.java. APK locale riaperto: Camera_14.1.00.67.apk, ARM64. Samsung 17.5 esclusa. Audit statico, non prova del comportamento dei telefoni. Nessun aggiornamento della RC10.
+
+## A32 MediaTek — inventario pubblico, non analisi ELF vendor
+Fonte: https://raw.githubusercontent.com/Yenping0001/vendor_samsung_a32x/master/proprietary-files.txt (2969 righe, master non pinato). Repository https://github.com/Yenping0001/vendor_samsung_a32x. Righe zero-based 2395–2462, 2604–2686, 2731–2732: moduli distinti per algoritmo, feature policy, pipeline, metadati, DNG, remosaic; provider Samsung a riga 186. Priorità file: libcamalgo.mfnr.so, libcamalgo.3dnr.so, libcamalgo.warp.so, libcamalgo.lmv.so, libcamalgo.gyro.so, libmfllcore.so, libmsnr.so, libmtkcam_mfb.so, libmtkcam_featurepolicy.so, libmtkcam_metadata.so, libmtkcam_devicesessionpolicy.so, libmtkcam.featurepipe.capture.so, libmtkcam_pipelinemodel_capture.so, libmtkcam_pipelinemodel_isp.so, libmtkcam_pipelinemodel_zsl.so, libremosaic_wrapper.so, libremosaiclib.so. Nomi confermati nell'inventario, algoritmi e accessibilità non dimostrati. Download raw fallito (DNS del container e recupero file non disponibile); nessun ELF vendor scaricato.
+
+## A33 Exynos
+https://github.com/orgs/exynos1280/repositories elenca proprietary_vendor_samsung_a33x e proprietary_vendor_samsung_s5e8825-common, ma l'accesso diretto ai repository non è riuscito. Device tree pubblico: https://github.com/s5e8825/android_device_samsung_a33x ; inventario linkato ma non recuperabile. https://github.com/TBM13/Camera-Patcher indica A33 non supportato: non usare come soluzione NightStack. Richiedere componenti della build reale.
+
+## G14 UNISOC
+https://mirrors.lolinet.com/firmware/lenomola/2023/cancun/official/RETEU/ elenca fastboot_cancun_g_oem_user_14_UTLBS34.102-91-1_84e405a8_release-keys_global_CFC.zip (3712220 KB, 2025-11-19), oltre a versioni anteriori. Non scaricato. Non trovato vendor tree specifico verificabile. Sorgente kernel ufficiale: https://github.com/MotorolaMobilityLLC/readme/blob/master/MMI-TLB33.78-61-2.txt (cancun). Non confondere cancun con cancunf o cancunn. Preferire ADB della build installata.
+
+## Evidenza nuova su APK locale A33
+readelf -Ws libimageutils-jni.so e llvm-objdump -d --start-address=0xdb38 --stop-address=0xdd6c. Funzione ImageUtil::ConvertFlexibleYuvToPackedNV21 (0xdb38): verifiche pixel stride 2, contiguità dei piani e stride; ramo memcpy unico a 0xdc20, copia per righe a 0xdbf8, ramo cromatico a 0xdcb8. Queste sono evidenze di conversione, non di aumento qualità. Symbol table: ConvertPackedNV21ToRGBA_Partial (0xcb6c), QuramResizer::resizeNV21ToRGBA (0xc2d4), resizeNV21ToPackedNV21 (0xbde4). Non ricostruito il filtro Quram. librenderscript-toolkit.so espone renderscript::ResizeTask, YuvToRgbTask, BlurTask, HistogramTask e JNI com_google_android_renderscript_Toolkit. Fonte pubblica di confronto: https://github.com/android/renderscript-intrinsics-replacement-toolkit (archiviato; non aggiungere dipendenza). Non attribuire al motore SuperNight l'uso di questi simboli senza call site.
+
+libnode-jni.so contiene nomi completi di libMultiFrameProcessing20.camera.samsung.so, libMultiFrameProcessing20Day.camera.samsung.so, libsupernight_wrapper_v3.camera.samsung.so, libLocalTM_wrapper.camera.samsung.so, libsuperresolutionraw_wrapper_v2.camera.samsung.so, libhybridHDR_wrapper.camera.samsung.so, libAEBHDR_wrapper.camera.samsung.so, libFaceRestoration.camera.samsung.so. Sono stringhe, non prova di presenza nel firmware o uso su A33. Collector ADB cerca queste famiglie nelle partizioni di sistema.
+
+## Implicazioni e test
+1. Camera2 Extensions: RC10 HardwareIntelligence.java righe 51–55 enumera estensioni e risoluzioni JPEG/YUV. Non implementa acquisizione OEM. A32 non ne dichiara nei test precedenti. Su A33/G14 verificare inventario; solo se disponibili misurare latenza, nitidezza, rumore, colore, clipping e confronto OEM JPEG/YUV; backend separato e opt-in. https://developer.android.com/media/camera/camera2/extensions-api ; https://developer.android.com/reference/android/hardware/camera2/CameraExtensionCharacteristics
+2. Ottimizzazione memoria: valutare conversione/riduzione direttamente dai piani YUV, fast path contiguità solo se dimostrata e limiti buffer verificati; preservare fallback generico e test RC10. https://developer.android.com/reference/android/media/Image.Plane.html. Non copiare codice Samsung.
+3. Alta risoluzione e RAW: inventariare capacità, stream standard e massimo, pixelMode, non assumere che moduli DNG o remosaic garantiscano accesso. https://developer.android.com/reference/android/hardware/camera2/CameraCharacteristics ; https://source.android.com/docs/core/camera/system-cameras
+4. MFNR: analizzare dipendenze e simboli ELF dopo ricezione, confrontare con HDR+ e Night Sight, non confondere algoritmi hardware e software; non adottare valori vendor non validati. Usare benchmark AF+FAST prima di cambiare default.
+5. Camera ITS: https://source.android.com/docs/compatibility/cts/camera-its-tests per ispirazione sulle verifiche di edge enhancement e comportamento Camera2; nostri test non sono certificazione CTS.
+
+## Stato
+Inventari online e analisi mirata ELF APK completati; analisi binaria firmware non effettuata per indisponibilità dei file. Collector separato con test sintetici, nessuna prova fisica. Nessun binario OEM redistribuito, nessuna scrittura vendor o modifica firmware. RC10 invariata. Priorità: ottenere ZIP selettivi, inventari Camera2 A33/G14 e benchmark completo A32.
