@@ -1,14 +1,14 @@
-# NightStack 1.0.0-rc11.1 — Adaptive Capture & Chroma
+# NightStack 1.0.0-rc11.2 — Adaptive Capture & Chroma
 
 Fotografia computazionale Android offline, Camera2 esclusiva, nessuna libreria runtime esterna. Java 17 / C++17 / JNI, API 29+; compile/target 36. Candidata alla 1.0, non release stabile certificata. Mantiene applicationId e firma delle versioni precedenti.
 
 
-Hotfix RC11.1: correzione compilazione callback Camera2 Extensions; build Android da confermare in CI.
+Hotfix RC11.2: pannello comandi misurato sul contenuto effettivo, nessuna metà-schermo riservata; Auto/Notte/HDR/Altro senza scroll orizzontale, mirino FIT e scatto fisso. Conserva la correzione callback Camera2 Extensions RC11.1. Build Android da confermare in CI.
 
 ## RC11: Adaptive Capture & Chroma
 
-- VersionCode 36; classe automatica 12 MP con limite 12.600.000 px (4080×3072 ammesso se cache e capacità lo consentono). Self-Test: tentativi distinti classe 12,6/8,4/2,1 MP e report; risoluzioni esplicite immutate.
-- UI: dimensioni dell'area utile dopo inset/top bar, pannello comandi adattivo, scatto e cambio camera fuori dalla zona scorrevole, Altro fuori dallo scroll orizzontale. Anteprima con proporzioni preservate; collaudo G14 e accessibilità ancora necessario.
+- VersionCode 37; classe automatica 12 MP con limite 12.600.000 px (4080×3072 ammesso se cache e capacità lo consentono). Self-Test: tentativi distinti classe 12,6/8,4/2,1 MP e report; risoluzioni esplicite immutate.
+- UI: area utile dopo inset/top bar; pannello wrap_content con limite di scroll misurato e scatto fisso. Auto/Notte/HDR/Altro; Dettaglio, Anti-rumore e Ritratto dal menu. Anteprima FIT con proporzioni preservate. Collaudo fisico G14 e accessibilità necessario.
 - Informazioni fotocamera → Camera Self-Test → casella «JPEG OEM / HDR / Extensions + AE manuale (prova)»: salva JPEG originali in `oem/` nel ZIP, risultati e rifiuti in `oemJpeg`; sessioni JPEG-only senza preview/warmup, API31+ per Extensions; nessun passaggio automatico alla modalità OEM durante gli scatti ordinari. AE manuale a ISO baseline e tempo baseline/mezzo (≤100 ms), solo capacità e chiavi dichiarate, `manualExposureMatches` confronta metadati con tolleranza preesistente. Test non equivale a qualità controllata o certificazione OEM.
 - Giroscopio XYZ integrato trapezoidalmente su intervalli coperti (radianti, assi dispositivo), `gyroVectorCoverage` e `gyroIntegratedRadDevice` nel benchmark; peso scalare preesistente immutato. Nessuna predizione geometrica/rotazione SO(3) o OIS compensata.
 - Laboratorio → Notte → Sviluppo YUV direzionale (opt-in) → Denoise cromatico: Bilaterale (default storico), Haar 2 livelli (quattro fasi), Piramide 2 livelli (due bande guidate). I candidati sostituiscono il filtro cromatico interno, non si sommano ad esso. Le componenti di sviluppo successive sono immutate; CNR sulla griglia 4:2:0, guardia contorni Y/UV, bypass a intensità zero. Le nuove opzioni valgono esclusivamente per Notte YUV coerente; in RGB o con spatial OFF il metodo effettivo è 0. `chromaMethodRequested` / `chromaMethod` nel report; replay riproduce il metodo quando spatial è effettivo, argomento 10 (0/1/2) opzionale dopo bands/no-bands.

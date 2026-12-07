@@ -1,13 +1,15 @@
-# Collaudo UI / Camera2 — 1.0.0-rc11.1
+# Collaudo UI / Camera2 — 1.0.0-rc11.2
 
 - Prima apertura con permessi, anteprima orientata correttamente, rotazione, sospensione e ritorno, scatti consecutivi, annullamento.
-- Auto / Notte / HDR / Ritratto dalla barra; Altro → Dettaglio / Anti-rumore. Apertura impostazioni e salvataggio preferenze. Icone, aree touch, lettura stato e progressi.
+- Auto / Notte / HDR dalla barra; Altro → Dettaglio / Anti-rumore / Ritratto. Nessuna etichetta parziale; Altro evidenziato nelle tre modalità secondarie. Apertura impostazioni e salvataggio preferenze. Icone, aree touch, lettura stato e progressi.
 - Sensore posteriore ed entrambi gli ID frontali (1, 2 sul Samsung), selezione risoluzioni YUV, zoom e EV, tap-to-focus. Controllare corrispondenza crop/anteprima/finale. In caso di sessione incompatibile provare percorso Camera2 separato. Nessuna Camera1.
 - Notte: 8 frame, Equilibrata, YUV 12 MP; confrontare Motore Notte Automatico / RGB alta precisione. Controllare AF e dati gyro.
 - HDR: scena con finestra e ombre, metadati relativi EV, report del bracketing oppure fallback automatico.
 - Ritratto: soggetto singolo, prima tap-to-focus, poi automatico; intensità 55 e 0. Controllare capelli, contorni, altri soggetti, artefatti. Non è segmentazione semantica.
 - Dettaglio e Anti-rumore: stessa scena con trame fini, prima SR OFF poi ON se sufficiente cache.
 - Benchmark Standard; Completo per replay (tutte le parti con SHA256SUMS). Controllare galleria e confronto, spazio e pulizia dopo annullamento.
+
+RC11.2: G14 verticale, font predefinito e ingrandito, verificare mirino a tutta larghezza se l’altezza lo consente, assenza del pannello vuoto a metà schermo, modalità interamente visibili, shutter ancorato, tap-to-focus allineato al mirino; provare anche rotazione, stato occupato, scroll verticale e Termina e salva.
 
 Checklist da eseguire sul dispositivo; nessuna casella dichiarata collaudata su Android.
 

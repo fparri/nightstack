@@ -1,5 +1,9 @@
 # Changelog NightStack
 
+## 1.0.0-rc11.2 — Hotfix layout
+
+- VersionCode 37. Correzione del pannello comandi che riservava metà altezza anche senza contenuti; misurazione reale con cap scroll, mirino FIT e tre modalità principali + Altro senza scroll orizzontale. Scatto ancorato, testi scalabili, nessuna modifica al motore. Collaudo Android necessario.
+
 ## 1.0.0-rc11.1 — Hotfix build
 
 - VersionCode 36. Gestione della CameraAccessException nei callback Extension; causa di cleanup preservata e chiusura tardiva registrata. Motore fotografico invariato. Build Android da verificare in CI.
