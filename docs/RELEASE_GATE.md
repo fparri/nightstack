@@ -1,10 +1,10 @@
 # Gate di pubblicazione 1.0.0 stabile
-Stato di questa consegna: **1.0.0-rc11.2**. Le verifiche desktop non certificano la HAL del dispositivo.
+Stato di questa consegna: **1.0.0-rc12-a**. Le verifiche desktop non certificano la HAL del dispositivo.
 
 | Gate | Criterio | Stato |
 |---|---|---|
-| JVM/JNI | Suite `NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh` senza errori | PASS suite ordinaria RC11 + entrambi i test estesi mirati separati (48 MP JPEG, 12 MP ×8 sintetico); non unico run esteso |
-| Replay | 8 YUV reali 12 MP, confronto con JPEG RC3, heap 128 MiB | Parziale RC11: replay reale 4 NV21 12 MP esatto RC5–RC11; pixel Android già verificati su RC6; 8 YUV reali Notte richiesti ancora aperti |
+| JVM/JNI | Suite `NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh` senza errori | RC12-A: PASS suite ordinaria JNI; test estesi non ripetuti. Storico RC11: PASS suite ordinaria + entrambi i test estesi mirati separati (48 MP JPEG, 12 MP ×8 sintetico); non unico run esteso |
+| Replay | 8 YUV reali 12 MP, confronto con JPEG Android di riferimento, heap 128 MiB | PASS RC12-A: replay Notte A32 8/8, heap 128 MiB, 100% pixel RGB identici alla RC11.2 Android; A33 Notte part01 mancante |
 | Android build | assembleRelease + lintRelease + firma e zipalign verificati | Da eseguire su GitHub Actions |
 | Acquisizione | Auto, Notte, HDR, Ritratto, Dettaglio, Anti-rumore: JPEG aperti in galleria e report coerenti | Da collaudare |
 | Anteprima e lifecycle | Frontale/posteriore, orientamento, zoom, tap, pausa/ripresa, scatti consecutivi, annullamento | Da collaudare |
@@ -14,7 +14,7 @@ Stato di questa consegna: **1.0.0-rc11.2**. Le verifiche desktop non certificano
 | Prestazioni | Tempi sul Samsung, 8/12 frame, termica, memoria, recupero cache | Da collaudare |
 | Salvataggio | Originale opzionale, ZIP standard/completo, checksum, cache scarsa, nessun file orfano | Da collaudare |
 
-Se un gate fallisce, conservare report e correggere il difetto. Solo dopo esito positivo di tutti i gate si può pubblicare la 1.0.0 stabile con nuovo versionCode (almeno 38). Non è necessario introdurre funzioni ulteriori per il solo numero di versione.
+Se un gate fallisce, conservare report e correggere il difetto. Solo dopo esito positivo di tutti i gate si può pubblicare la 1.0.0 stabile con nuovo versionCode (almeno 39). Non è necessario introdurre funzioni ulteriori per il solo numero di versione.
 
 RC1: i sei benchmark sul Samsung hanno confermato acquisizione e salvataggio; qualità Ritratto/AF, geometria frontale e tempi non erano sufficienti. RC2: sei modalità provate, Fast Auto e Auto HDR funzionanti; bokeh asimmetrico, tempi elevati e AF da migliorare. RC3: PASS storico JVM/JNI e replay reale desktop, altri gate aperti. RC4: PASS desktop e replay sintetico, Android ancora aperto. RC5: benchmark Dettaglio 4 NV21 reale fornito dopo la consegna; non tutti i gate Android completati. RC6: suite desktop e replay Dettaglio reale PASS, restano aperti gli altri gate.
 

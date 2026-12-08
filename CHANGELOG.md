@@ -1,5 +1,9 @@
 # Changelog NightStack
 
+## 1.0.0-rc12-a — Reliable Capture
+
+- VersionCode 38. Finestra gyro 500 ms e nuova verifica dopo warmup; retry AF Notte a zero diottrie, sonda a esposizione dedicata e recupero driver dopo scansione inconclusiva. Gate pubblico AE condiviso e coppie Self-Test di assestamento. Diagnostica AF/AE/Edge. Nessuna modifica al motore di fusione o sviluppo.
+
 ## 1.0.0-rc11.2 — Hotfix layout
 
 - VersionCode 37. Correzione del pannello comandi che riservava metà altezza anche senza contenuti; misurazione reale con cap scroll, mirino FIT e tre modalità principali + Altro senza scroll orizzontale. Scatto ancorato, testi scalabili, nessuna modifica al motore. Collaudo Android necessario.

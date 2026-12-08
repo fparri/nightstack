@@ -3,6 +3,18 @@ package it.nightstack.camera;
 /** Conservative exposure and consistency rules, independently testable without Android. */
 public final class Camera2Policy {
     private Camera2Policy(){}
+    /** Same public request-key gate in Self-Test and production; MANUAL_SENSOR is diagnostic only. */
+    public static String manualGate(boolean exposure,boolean sensitivity,boolean aeKey,boolean aeOff){
+        if(!exposure)return "exposure_key_unavailable";
+        if(!sensitivity)return "sensitivity_key_unavailable";
+        if(!aeKey)return "ae_mode_key_unavailable";
+        if(!aeOff)return "manual_ae_unavailable";
+        return "request_keys_available";
+    }
+    /** Zero diopters is valid for distant subjects; at night only request one extra AF attempt. */
+    public static boolean retryNightFocus(boolean night,boolean locked,Float diopters){
+        return night&&locked&&diopters!=null&&Float.isFinite(diopters)&&diopters==0f;
+    }
     public static final class Plan {
         public final long ns; public final int iso;
         Plan(long ns,int iso){this.ns=ns;this.iso=iso;}

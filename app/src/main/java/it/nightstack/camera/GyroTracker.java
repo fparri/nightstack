@@ -17,7 +17,7 @@ final class GyroTracker implements SensorEventListener {
     void stop(){if(manager!=null)manager.unregisterListener(this);last=0;}
     void begin(){integral=0;samples=0;}
     double degrees(){return samples>=2?Math.toDegrees(integral):Double.NaN;}
-    boolean stable(){return gyro!=null&&last!=0&&speed<.12f;}
+    boolean stable(){return gyro!=null&&history.stableAt(android.os.SystemClock.elapsedRealtimeNanos());}
     @Override public void onSensorChanged(SensorEvent e){float[] v=e.values;if(e.sensor==gravity){roll=Math.hypot(v[0],v[1])>2?(float)Math.toDegrees(Math.atan2(v[0],v[1])):Float.NaN;return;}float next=(float)Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);if(last!=0&&e.timestamp>last&&e.timestamp-last<200000000L){integral+=(next+speed)*.5*(e.timestamp-last)*1e-9;samples++;}history.add(e.timestamp,v[0],v[1],v[2]);speed=next;last=e.timestamp;}
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
 }

@@ -1,0 +1,8 @@
+3000x4000; 8/8 accepted; mean weight 6.9667; decode 0.66s; fusion 17.42s; encode 0.86s; total 18.93s
+Registration: C++ JNI; SR applied: false; tile coverage 0.000
+HDR accumulator policy: Java only; GPU shaders not replayed
+Accumulator cache tiles: 0
+SR phase mask: 0; pilot supports: []; 1.5x: []; 1.25x: []; selected quarter: 0
+SR reason: native_yuv_no_sr; tile: 512; pilot: 0/0
+
+Decoded RGB comparison: 12000000/12000000 pixels equal; MAE=0; max=0.

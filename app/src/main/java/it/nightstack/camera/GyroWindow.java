@@ -8,6 +8,14 @@ public final class GyroWindow {
     public synchronized void add(long t,float speed){addSample(t,speed,0,0,0,false);}
     public synchronized void add(long t,float x,float y,float z){if(!Float.isFinite(x)||!Float.isFinite(y)||!Float.isFinite(z))return;addSample(t,(float)Math.sqrt(x*x+y*y+z*z),x,y,z,true);}
     private void addSample(long t,float speed,float x,float y,float z,boolean xyz){if(!Float.isFinite(speed)||speed<0||t<=0||size>0&&t<=times[(head+size-1)%times.length])return;if(size==times.length){head=(head+1)%times.length;size--;}int i=(head+size)%times.length;times[i]=t;speeds[i]=speed;xs[i]=x;ys[i]=y;zs[i]=z;vector[i]=xyz;size++;}
+    /** Require recent continuous evidence, not a single quiet sample. Conservative for long shutters. */
+    public synchronized boolean stableAt(long now){
+        if(size<2||now<500_000_000L)return false;
+        long latest=times[(head+size-1)%times.length];
+        if(latest>now||now-latest>100_000_000L)return false;
+        Result r=integrate(now-500_000_000L,500_000_000L);
+        return r.coverage>=.8&&r.intervals>=5&&r.peak<.12&&r.degrees<=.6;
+    }
     public static final class Result {
         public final double coverage,degrees,peak,energy;public final int intervals;
         public final double vectorCoverage,angleX,angleY,angleZ;

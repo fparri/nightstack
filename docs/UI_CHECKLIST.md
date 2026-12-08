@@ -1,4 +1,4 @@
-# Collaudo UI / Camera2 — 1.0.0-rc11.2
+# Collaudo UI / Camera2 — 1.0.0-rc12-a
 
 - Prima apertura con permessi, anteprima orientata correttamente, rotazione, sospensione e ritorno, scatti consecutivi, annullamento.
 - Auto / Notte / HDR dalla barra; Altro → Dettaglio / Anti-rumore / Ritratto. Nessuna etichetta parziale; Altro evidenziato nelle tre modalità secondarie. Apertura impostazioni e salvataggio preferenze. Icone, aree touch, lettura stato e progressi.
@@ -60,3 +60,5 @@ Checklist da eseguire sul dispositivo; nessuna casella dichiarata collaudata su 
 - Self-Test OEM opzionale: appoggiare telefono, scena statica, luce stabile; verificare ZIP originale, dimensione JPEG, standard/scene HDR, AUTOMATIC/HDR Extension dove dichiarati, errori e ritorno all'anteprima anche su rifiuto/annullamento. Nessuna promessa di AE/AF stabili nelle sessioni senza preview; confronto qualità separato.
 - Manual AE: leggere richiesta/risultato/aeMode e manualExposureMatches; controllare luminosità e ripetere su G14. Sonda ≤100 ms, non dimostra l'intero intervallo esposizione dichiarato.
 - Notte YUV coerente: 8 frame, stesso input Completo, spatial OFF, spatial ON/Bilaterale, Haar e Piramide a parità di rumore e sharp. Confrontare colore, macchie, dettagli, transizioni tile, texture cromatiche deboli, clipping, tempi e memoria. `chromaMethod=0/1/2`, richiesto diverso da effettivo nel fallback. In intensità rumore 0 bypass; in RGB non applicato. Rilevare gyroVectorCoverage e integrale in assi dispositivo senza usarlo per warp.
+
+RC12-A: ripetere Notte G14/A32/A33, stessa scena e app stock; registrare manualRequestGate, edgeRequestGate, stableAtCapture, focusProbes, AF state e diottrie; verificare anche una scena lontana e uno scatto a mano libera. Self-Test con opzione OEM/AE: confrontare manualAeSettling e manualAeProbe.

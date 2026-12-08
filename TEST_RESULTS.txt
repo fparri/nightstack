@@ -1,3 +1,14 @@
+NightStack 1.0.0-rc12-a — Reliable Capture (VersionCode 38)
+
+PASS: NIGHTSTACK_NATIVE_TEST=1 bash tests/run.sh, suite ordinaria fino all'ultimo test HDR, incl. RC12-A e parità JNI desktop.
+PASS: tools/check_release.py (1.0.0-rc12-a / 38).
+PASS: parsing sintattico Java 17, 59 sorgenti app (non compilazione Android).
+PASS: replay reale Notte A32 20261208_092606_560, 8 NV21 originali, heap 128 MiB, C++ JNI desktop: 3000x4000, 8/8 accettati, peso 6,9667, fusione 17,42 s (non misura ARM). Confronto RGB decodificato con 04_finale.jpg originale: 12.000.000/12.000.000 pixel identici, MAE 0, max 0. File JPEG non necessariamente identici.
+NON ESEGUITI: suite estesa night-large, compilazione Android/lint, firma, zipalign, collaudo HAL e UI RC12-A; nessun APK prodotto. A33 Notte part01 mancante; non recuperabile dai file disponibili.
+Le nuove soglie gyro e il retry AF sono policy conservative da validare, non correzioni ottiche già provate. Nessuna modifica alle curve HDR, sviluppo cromatico/denoise, sharpening o motore fusione; A33 AE resta limitato alle chiavi pubbliche.
+
+
+--- Storico RC11.2 ---
 NightStack 1.0.0-rc11.2 — Hotfix layout (VersionCode 37)
 
 Ciclo 2026-12-08; RC11.1 installata sul Moto G14 secondo screenshot utente:

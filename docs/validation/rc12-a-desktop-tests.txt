@@ -1,0 +1,74 @@
+NATURAL maximum artificial tile-boundary jump: 0
+NIGHT maximum artificial tile-boundary jump: 0
+HDR maximum artificial tile-boundary jump: 1
+DETAIL maximum artificial tile-boundary jump: 0
+DENOISE maximum artificial tile-boundary jump: 0
+PORTRAIT maximum artificial tile-boundary jump: 0
+Rotation test: 0.762 -> 0.286 MSE
+PASS: SR phase diversity and no-upscale fallback; output 640 x 480
+PASS: anti-rumore MSE 5.09 -> 5.08; detail edge enhanced; HDR clipped highlights 255/255 -> 220/235; ignored EV detected.
+PASS: MSE 81.00 -> 5.09; 8 frames; night lift, moving object and invalid size checks passed.
+PASS: synthetic color RGB JPEG MSE 32.04 -> 8.90
+PASS: noise estimation and RGB denoise
+PASS: regional displacement recovery
+PASS: cancellation and memory budget
+PASS: 512k-pixel fusion and develop fallback; hash=1468330935
+PASS: identical output with 1 and 4 available processors
+PASS: native resolution policy, 8 EXIF orientations, region geometry, pan bounds, anchored zoom
+PASS: adaptive capture, EV bounds, preview fallback, raster selection/budget
+PASS: Pareto scene, profiles, legacy modes, manual overrides and automatic frame planning
+PASS: adaptive 24-frame budget, short anchors and exposure coherence
+PASS: Camera2 exposure caps, actual metadata, focus drift and cache preflight
+PASS: NV21 size, planar/strided rows, offsets, bounds, metadata verdict, histogram, capability checks
+PASS: 24-frame end-to-end regional YUV, accepted=24, weight=24.0
+PASS: direct YUV local motion, static support, VU/rotation/file regions, 32-frame accumulator, gyro weights and tiled fusion
+PASS: gyro exposure clipping, integration, coverage guard, gap rejection
+PASS: adaptive YUV spatial luma MSE 13.963 -> 5.683, chroma 9.926 -> 2.178, texture contrast 96.38%; edge/neutral/zero/cancel checks
+PASS: exact 16-bit weighted sums and fractional pre-tone, mean 79.63
+PASS: Night curve monotonic, endpoints, bright identity, neutral tint guard; synthetic dark mean 17.70 -> 73.72
+PASS: long exposure curve, saturated gradation, neutral white, global grid, preview tap/crop and 24-frame ZIP grouping
+PASS: scene adaptation, focus metric, filter parity hash 778142793
+PASS: portrait, HDR, YUV parity hash=-2128876876, weight=6.05902176272745
+PASS: edge matte, normalized circular aperture, adaptive preview policy, motion cap, HDR integrity
+PASS: RC2 preview geometry, fast auto, HDR detection, focus discrimination; HDR hash=1536929277 weight=3.377406300821
+PASS: RC3 exact RC2 texture/pyramid hashes, focus exposure, portrait seed protection
+PASS: RC3 exact RC2 texture/pyramid hashes, focus exposure, portrait seed protection
+PASS: replay checksums, legacy, renamed summary, missing/duplicate frames, HDR policy
+PASS: RC4 monotonic focus wait budget and conservative partial-scan selection
+PASS: RC5 conservative focus reuse, 50/60 Hz manual exposure, face and thermal gates
+PASS: RC6 tile accumulator cache parity, invalid samples, confidence and temporal outliers
+PASS: RC6 tile accumulator cache parity, invalid samples, confidence and temporal outliers
+PASS: RC7 diagnostic metrics, range, exposure and ROI checks
+PASS: RC8 AF calibration, retained lock, ISP fallback/coordination, preview motion, flat residual and options invariants
+PASS: RC9 tile reference cache parity, cancellation, coherent multiband synthetic detail without flat-region restoration, localized motion, exposure guards and per-scale SR coverage
+PASS RC10: OIS capability/EIS/telemetry policy, 72 chroma layouts heap/direct, bounds, Laplacian diagnostic, early stop guards
+Chroma candidate 1 flat MSE 25.188 -> 4.600, edge 79.89 / 80
+Chroma candidate 2 flat MSE 25.188 -> 3.976, edge 79.82 / 80
+PASS RC11: nominal size tolerance, strict budget, gyro XYZ clipped integration, gaps, legacy samples and ring wrap
+PASS RC11.2: portrait fit, measured controls budget, small windows, landscape
+PASS RC12-A: gyro coverage/freshness/motion, shared manual gate, night AF retry
+PASS: regional NV21 previews bit-exact (4 rotations, 2 ranges); reference JPEG byte-exact; 48 MP sparse NV21 previews under -Xmx48m
+Texture amplitude old 0.829 / new 0.894
+PASS: flat MSE 57.73 -> 21.35; textured region old 23.85 / new 39.65
+PASS: texture-gated residual alignment
+PASS: all 3 tiled stage JPEGs, mean frame weight 1.98
+PASS: tiled fusion 513x387, 3 frames, JPEG decoded, MSE 2.089
+PASS: tiled HDR recognizes exposure variation and writes full raster
+PASS: cache budget and cancellation
+PASS: bicubic invariants, confidence weighting, raw cache exactness/cleanup, JPEG quality levels, lossless PNG
+SR analytic texture, bicubic MSE 12.284, reconstruction 1.561, coverage 1.000
+PASS: integrated tiled SR 512x384, 1.000 tile coverage
+PASS: SR factor 5 -> 320x240
+PASS: SR factor 6 -> 384x288
+PASS: SR factor 0 -> 512x384
+PASS: RGB pyramid identity, invalid HDR, SR reconstruction and native fallback
+Java 0.195 s
+C++ JNI 0.135 s
+PASS: native C++ registration parity (-5819352739633246281)
+Java: 3 accepted, 0 native warps, 2.071 s alignment
+C++ JNI: 3 accepted, 96 native warps, 1.440 s alignment
+PASS: complete native warp parity (88a2aa25c51066aebb16f4ff3260b34dc677207a2e66b8a74aed2549e603f4c6)
+PASS: scene adaptation, focus metric, filter parity hash 778142793 (Java/C++ identical)
+PASS: portrait, HDR, YUV parity hash=-2128876876, weight=6.05902176272745 (Java/C++ identical)
+PASS: RC2 preview geometry, fast auto, HDR detection, focus discrimination; HDR hash=1536929277 weight=3.377406300821 (Java/C++ identical)
+HDR synthetic 512x512 x 6, 5 measured repetitions per path, Java median 0.025665 s, native median 0.044342 s, speedup 0.58x, exact output and weight
