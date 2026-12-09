@@ -1,5 +1,12 @@
 # Changelog NightStack
 
+## 1.0.0-rc12-b — Natural HDR
+
+- VersionCode 39. Shoulder HDR globale adattiva con protezione mezzitoni; blend piramidale pesato su supporto, domanda della scena ed estremi. Bracketing manuale invariato, fallback senza bracket invariato.
+- Diagnostica HDR e AE pubblica ampliata; stage 03 HDR dopo sharpening prima della piramide, nomi legacy conservati. Self-Test distingue baseline ISO/exposure fuori intervallo. Nessun bracketing AE automatico non provato.
+- UI professionale: chiarita distinzione HDR adattivo/intensità; valori slider annunciabili, layout RC11.2 e preferenze conservati. Nessun nuovo controllo.
+- Ricerca indipendente e replay reale, test e limiti in TEST_RESULTS.txt e docs/research/rc12-b-research.md.
+
 ## 1.0.0-rc12-a — Reliable Capture
 
 - VersionCode 38. Finestra gyro 500 ms e nuova verifica dopo warmup; retry AF Notte a zero diottrie, sonda a esposizione dedicata e recupero driver dopo scansione inconclusiva. Gate pubblico AE condiviso e coppie Self-Test di assestamento. Diagnostica AF/AE/Edge. Nessuna modifica al motore di fusione o sviluppo.

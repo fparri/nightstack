@@ -66,6 +66,13 @@ public final class Fusion {
     }
     private byte[] registrationConfidence;
     private int globalMedian=-1,globalBrackets=-1,globalP95=-1;
+    private double globalHdrDemand=Double.NaN;
+    void globalHdrDemand(double demand){globalHdrDemand=demand;}
+    /** Global reference statistics, never calculated independently per output tile. */
+    double hdrDemand(){if(Double.isFinite(globalHdrDemand))return globalHdrDemand;int[] hist=new int[256];int n=0,bright=0;for(int i=0;i<ref.length;i+=7){int q=ref[i];hist[lum(q)]++;if(Math.max((q>>>16)&255,Math.max((q>>>8)&255,q&255))>=245)bright++;n++;}int lo=0,hi=0,c=0;for(int i=0;i<256;i++){c+=hist[i];if(c<.05*n)lo=i+1;if(c<.99*n)hi=i+1;}return Math.max(hdrRamp(hi,205,245)*hdrRamp(hi-lo,110,210),hdrRamp(bright/(double)n,0,.015));}
+    static double hdrRamp(double x,double a,double b){double t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
+    /** Monotone shoulder with unit slope at knee; black and low/midtones retained. */
+    static double hdrTone(double x,int strength,double demand){double k=.70-.32*Math.max(0,Math.min(1,demand)),d=Math.max(0,x-k),head=1-k;double shoulder=x<=k?x:k+head*d/(head+d);double m=strength/100.0;return (1-m)*Math.min(1,x)+m*shoulder;}
     private double globalTint=Double.NaN;private NightDevelop.Region globalGrid;
     NightDevelop.SceneGrid nightGrid(){return new NightDevelop.SceneGrid(ref,w,h,median(),percentile95());}
     void globalNightGrid(NightDevelop.Region grid){globalGrid=grid;}
@@ -405,6 +412,7 @@ public final class Fusion {
             if(noise>0)TextureDevelop.denoise(out,ow,oh,noise,mode==Mode.DENOISE,this::checkCancelled);
             if(stages!=null&&noise>0)stages.stage(2,out,ow,oh);
             if(sharp>0)TextureDevelop.sharpen(out,ow,oh,sharp,this::checkCancelled);
+            if(stages!=null&&mode==Mode.HDR&&globalBrackets>0)stages.stage(2,out,ow,oh);
         }
         return out;
     }
@@ -437,7 +445,8 @@ public final class Fusion {
     private int[] finishHdr(){
         int[] out=new int[ref.length],tone=new int[4096];
         // Soft shoulder: linear radiance above reference white is compressed rather than clipped.
-        for(int i=0;i<4096;i++){double x=4.0*i/4095;double mix=options.hdr/100.0;double v=(globalBrackets>=0?globalBrackets:bracketed)==0?Math.min(1,x):(1-mix)*Math.min(1,x)+mix*x*(1+x/16)/(1+x);tone[i]=SRGB[clamp((int)Math.round(v*4095),0,4095)];}
+        boolean hasBracket=(globalBrackets>=0?globalBrackets:bracketed)>0;double demand=hasBracket?hdrDemand():0;
+        for(int i=0;i<4096;i++){double x=4.0*i/4095;double v=hasBracket?hdrTone(x,options.hdr,demand):Math.min(1,x);tone[i]=SRGB[clamp((int)Math.round(v*4095),0,4095)];}
         for(int i=0;i<out.length;i++){
             if(i%w==0)checkCancelled();
             int q=ref[i],weight=n[i]&255;

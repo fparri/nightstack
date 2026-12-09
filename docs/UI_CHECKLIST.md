@@ -1,4 +1,6 @@
-# Collaudo UI / Camera2 — 1.0.0-rc12-a
+# Collaudo UI / Camera2 — 1.0.0-rc12-b
+
+RC12-B: HDR finestra e scena uniforme, 12 MP, 6 frame, valori default/manuali distinti, HDR 0/65/100. Controllare no clipping non giustificato, dettagli finestra, ombre, aloni, ghosting e saturazione. A33: fallback esplicito, inventario AE/FPS, prova EV manuale via controllo esistente (nessuna promessa di bracket). Controllare label HDR, TalkBack sui valori slider, font grande e layout RC11.2; nessuna schermata nuova.
 
 - Prima apertura con permessi, anteprima orientata correttamente, rotazione, sospensione e ritorno, scatti consecutivi, annullamento.
 - Auto / Notte / HDR dalla barra; Altro → Dettaglio / Anti-rumore / Ritratto. Nessuna etichetta parziale; Altro evidenziato nelle tre modalità secondarie. Apertura impostazioni e salvataggio preferenze. Icone, aree touch, lettura stato e progressi.

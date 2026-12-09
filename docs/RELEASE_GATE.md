@@ -1,20 +1,21 @@
 # Gate di pubblicazione 1.0.0 stabile
-Stato di questa consegna: **1.0.0-rc12-a**. Le verifiche desktop non certificano la HAL del dispositivo.
+Stato di questa consegna: **1.0.0-rc12-b**. Le verifiche desktop non certificano la HAL del dispositivo.
 
 | Gate | Criterio | Stato |
 |---|---|---|
-| JVM/JNI | Suite `NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh` senza errori | RC12-A: PASS suite ordinaria JNI; test estesi non ripetuti. Storico RC11: PASS suite ordinaria + entrambi i test estesi mirati separati (48 MP JPEG, 12 MP ×8 sintetico); non unico run esteso |
-| Replay | 8 YUV reali 12 MP, confronto con JPEG Android di riferimento, heap 128 MiB | PASS RC12-A: replay Notte A32 8/8, heap 128 MiB, 100% pixel RGB identici alla RC11.2 Android; A33 Notte part01 mancante |
+| JVM/JNI | Suite `NIGHTSTACK_NATIVE_TEST=1 NIGHTSTACK_LARGE_TEST=night-large bash tests/run.sh` senza errori | RC12-B: PASS suite estesa JNI e finale ordinaria; estesa prima delle ultime modifiche di sola telemetria. |
+| Replay | 8 YUV reali 12 MP, confronto con JPEG Android di riferimento, heap 128 MiB | PASS RC12-A: replay Notte A32 8/8; RC12-B: HDR A32 6/6 stesso peso, confronto reale, baseline pixel identica; Notte A33 RC12-A 12/12 pixel identici, heap128. Vecchio A33 RC11.2 part01 manca |
 | Android build | assembleRelease + lintRelease + firma e zipalign verificati | Da eseguire su GitHub Actions |
+| UI professionale | Layout completo, contrasto, testo scalabile, TalkBack, slider annunciati, touch target 48dp, inset, lifecycle | Verifica fisica RC12-B aperta |
 | Acquisizione | Auto, Notte, HDR, Ritratto, Dettaglio, Anti-rumore: JPEG aperti in galleria e report coerenti | Da collaudare |
 | Anteprima e lifecycle | Frontale/posteriore, orientamento, zoom, tap, pausa/ripresa, scatti consecutivi, annullamento | Da collaudare |
 | AF | Fuoco computazionale in scena scura e HDR/altre modalità compatibili; controllo movimento | Da collaudare |
-| HDR | Scena finestra, bracket misurato e fallback senza dichiarare recupero inesistente | Da collaudare |
+| HDR | Scena finestra, bracket misurato e fallback senza dichiarare recupero inesistente | Replay reale PASS, prove fisiche RC12-B e scene multiple aperte |
 | Ritratto | Persona singola, sfondo distante, capelli, occhiali, più soggetti; intensità 0 e 55 | Da collaudare |
 | Prestazioni | Tempi sul Samsung, 8/12 frame, termica, memoria, recupero cache | Da collaudare |
 | Salvataggio | Originale opzionale, ZIP standard/completo, checksum, cache scarsa, nessun file orfano | Da collaudare |
 
-Se un gate fallisce, conservare report e correggere il difetto. Solo dopo esito positivo di tutti i gate si può pubblicare la 1.0.0 stabile con nuovo versionCode (almeno 39). Non è necessario introdurre funzioni ulteriori per il solo numero di versione.
+Se un gate fallisce, conservare report e correggere il difetto. Solo dopo esito positivo di tutti i gate si può pubblicare la 1.0.0 stabile con nuovo versionCode (almeno 40). Non è necessario introdurre funzioni ulteriori per il solo numero di versione.
 
 RC1: i sei benchmark sul Samsung hanno confermato acquisizione e salvataggio; qualità Ritratto/AF, geometria frontale e tempi non erano sufficienti. RC2: sei modalità provate, Fast Auto e Auto HDR funzionanti; bokeh asimmetrico, tempi elevati e AF da migliorare. RC3: PASS storico JVM/JNI e replay reale desktop, altri gate aperti. RC4: PASS desktop e replay sintetico, Android ancora aperto. RC5: benchmark Dettaglio 4 NV21 reale fornito dopo la consegna; non tutti i gate Android completati. RC6: suite desktop e replay Dettaglio reale PASS, restano aperti gli altri gate.
 

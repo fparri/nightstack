@@ -1,0 +1,40 @@
+Baseline RC12-A:
+NV21 range: FULL
+25% 50% 75% 100% 3000x4000; 6/6 accepted; mean weight 4.8168; decode 0.60s; fusion 13.83s; encode 0.92s; total 15.35s
+Registration: C++ JNI; SR applied: false; tile coverage 0.000
+HDR accumulator policy: Java only; GPU shaders not replayed
+Accumulator cache tiles: 0
+SR phase mask: 1; pilot supports: []; 1.5x: []; 1.25x: []; selected quarter: 0
+SR reason: not_requested; tile: 512; pilot: 0/0
+
+Final RC12-B:
+NV21 range: FULL
+25% 50% 75% 100% 3000x4000; 6/6 accepted; mean weight 4.8168; decode 0.37s; fusion 18.48s; encode 1.12s; total 19.98s
+Registration: C++ JNI; SR applied: false; tile coverage 0.000
+HDR accumulator policy: Java only; GPU shaders not replayed
+HDR scene demand: 0.972
+Accumulator cache tiles: 0
+SR phase mask: 1; pilot supports: []; 1.5x: []; 1.25x: []; selected quarter: 0
+SR reason: not_requested; tile: 512; pilot: 0/0
+previewRegistration: 1.819 s
+regionDecode: 1.886 s
+alignment: 3.651 s
+fineAlignment: 0.000 s
+coordinateMap: 0.000 s
+resampling: 3.637 s
+accumulation: 8.924 s
+development: 1.998 s
+rasterWrite: 0.145 s
+hdrPyramid: 4.315 s
+hdrPyramidBlend: 1.055 s
+nativeWarpTiles: 240
+
+A33 Night RC12-B candidate:
+NV21 range: FULL
+25% 50% 75% 100% 3000x4000; 12/12 accepted; mean weight 8.1395; decode 1.53s; fusion 40.71s; encode 0.98s; total 43.22s
+Registration: C++ JNI; SR applied: false; tile coverage 0.000
+HDR accumulator policy: Java only; GPU shaders not replayed
+Accumulator cache tiles: 0
+SR phase mask: 0; pilot supports: []; 1.5x: []; 1.25x: []; selected quarter: 0
+SR reason: native_yuv_no_sr; tile: 512; pilot: 0/0
+Decoded RGB comparison: exact, 12,000,000 pixels; MAE 0; max 0.

@@ -1,7 +1,9 @@
-# NightStack 1.0.0-rc12-a — Reliable Capture
+# NightStack 1.0.0-rc12-b — Natural HDR
 
 Fotografia computazionale Android offline, Camera2 esclusiva, nessuna libreria runtime esterna. Java 17 / C++17 / JNI, API 29+; compile/target 36. Candidata alla 1.0, non release stabile certificata. Mantiene applicationId e firma delle versioni precedenti.
 
+
+RC12-B (VersionCode 39): sviluppo HDR naturale con curva adattiva, protezione dei mezzitoni e contributo piramidale selettivo. Usa gli stessi controlli: Intensità HDR regola la resa; HDR adattivo modifica le esposizioni. Diagnostica pubblica AE/FPS, stage HDR e motivo AE Self-Test. UI nativa e accessibile, nessuna nuova dipendenza. Android da compilare e collaudare.
 
 RC12-A (VersionCode 38): revisione mirata di AF, stabilità giroscopica e diagnostica AE/Edge. Motore fotografico invariato; build e collaudo Android necessari.
 
